@@ -39,10 +39,13 @@ swirs/            library
   landsat.py      STAC search, QA masking, OLI harmonisation, EVI
   metrics.py      vectorised per-pixel percentiles + harmonic regression
   tile.py         one tile -> mask GeoTIFF + one metrics GeoTIFF per epoch
+  nhd.py          NHDPlus HR river systems + along-channel distance to the coast
+  env.py          rainfall, PDSI, cyclones, USGS gages/wells, drainage, topography, trends
 wells/00_well_qc_summary.py   QC + exposure metrics for the 2015–18 well network
 pipeline/01_build_tiles.py    which tiles contain CFS (or a well)
 pipeline/02_phenometrics.py   per-tile Landsat processing (resumable, SLURM-array ready)
 pipeline/03_extract.py        wells_phenometrics.csv + cfs_samples.parquet/.csv.gz (+ covariates)
+pipeline/05_environment.py    hydrologic/environmental covariates per HUC8, HUC12, tile + trends
 stats/04_river_controls.R     river controls, hypothesis tests, gradient GAMs, early warning, well calibration
 tests/                        synthetic-data tests, incl. an end-to-end run
 ```
@@ -56,6 +59,11 @@ tests/                        synthetic-data tests, incl. an end-to-end run
 | Atlantic + Gulf coastline | Census TIGER 2023 | `00_download_data.py` → `data/coastline_gulf_atlantic.gpkg` |
 | Sea-level trends per tide gauge | NOAA CO-OPS API | `00_download_data.py` → `data/noaa_slr_trends.csv` |
 | Landsat 5/7/8/9 C2 L2 | Microsoft Planetary Computer STAC | streamed per tile in step 02 |
+| NHDPlus HR (flowlines, VAAs, HUC12) per HU4 | USGS National Map (S3) | `00_download_data.py --only nhdplus --tiles runs/v1/tiles.csv` → `data/nhdplus/` |
+| nClimGrid monthly precipitation (1/24°, 1895–) | NOAA NCEI open data (S3) | `00_download_data.py --only climate` → `data/env/` (1.8 GB) |
+| Climate-division PDSI, PHDI, Z-index, precip + division polygons | NOAA NCEI climdiv | same |
+| IBTrACS v04r01 North Atlantic best tracks | NOAA NCEI | same |
+| USGS daily discharge, gage height, spec. conductance, salinity, tidal water level, groundwater level; discrete groundwater levels | USGS Water Data OGC API (`api.waterdata.usgs.gov`) | queried per unit in step 5 (cached in `runs/v1/env/usgs_cache/`) |
 | 3DEP 1/3″ DEM (lidar bare earth, NAVD88 m) | USGS seamless VRT on S3 | streamed per tile in step 03 (`--dem 3dep`) |
 
 ## Running
@@ -114,6 +122,36 @@ river basin instead of hand-picked pairs:
 - Early warning: do 1986–95 departures predict 1996→2021 swamp loss beyond
   elevation and distance alone? (AUC, cross-validated by basin)
 - Wells: Spearman correlation of median salinity with each departure.
+
+Step 5 — environmental covariates and trends (Python):
+
+```bash
+python3 pipeline/00_download_data.py --only climate
+```
+
+```bash
+python3 pipeline/05_environment.py --run runs/v1 --tiles runs/v1/tiles.csv --select-tiles runs/v1/tiles_wells.csv --steps all
+```
+
+(drop `--select-tiles` for every HUC8 with study tiles; `--steps` runs a
+subset: units rainfall pdsi storms usgs drainage topo trends figures; a USGS
+API key, `--usgs-api-key`, raises the request rate limit for the full domain)
+
+| Output (`runs/v1/env/`) | Content |
+|---|---|
+| `units.gpkg` | HUC8 units, tile counts, CFS area, CFS-weighted reference point |
+| `rainfall_monthly/annual.csv` | HUC8-mean nClimGrid precipitation; annual, Apr–Sep, Oct–Mar totals (mm) |
+| `pdsi_monthly/annual.csv` | area-weighted climate-division PDSI; annual mean/min, Apr–Sep, Oct–Mar |
+| `storm_events.csv`, `storm_annual.csv` | each storm passing within 200 mi of a unit (closest approach, max wind inside 50/100/150/200 mi); annual counts of TS+ (≥34 kt), hurricanes (≥64 kt), majors (≥96 kt) per buffer. Tracks are densified to 10 km. |
+| `usgs_inventory/sites/daily/monthly/annual.csv` | daily-value series by site × parameter (mean statistic preferred); sites snapped to NHDPlus (`river_name`, `channel_km`); monthly means need ≥20 days, annual ≥10 months |
+| `usgs_gw_field(_annual).csv` | discrete groundwater-level measurements (depth below land surface, NGVD29/NAVD88 levels) |
+| `drainage_huc12/huc8/tile.csv` | channel length and drainage density (m/m², also km/km²) for natural flowlines (StreamRiver, ArtificialPath, Connector) vs anthropogenic (CanalDitch, Pipeline, Underground conduit), anthropogenic fraction, longest and mean flow path (NHDPlus PathLength, km) |
+| `topo_huc8.csv`, `topo_tile.csv`, `topo/*.tif` | elevation (mean, p10/p50/p90, sd, fraction < 1/2/5 m) and slope (mean, p90) per HUC8 at ~90 m and per tile at 30 m (all pixels and `cfs_` pixels); 2-band tile GeoTIFFs on the analysis grid |
+| `trends_temporal.csv` | Mann–Kendall p, Kendall τ and Sen's slope (per year) for every unit × annual variable, USGS site × variable and groundwater site |
+| `trends_spatial.csv` | OLS of the Sen's slopes on latitude and longitude of the units/sites, plus the share of units with significant increases/decreases |
+| `env_epoch.csv`, `usgs_epoch.csv` | epoch means (1986–95 … 2016–25) for joining to the phenometric epochs |
+| `env_static.csv` | one row per HUC8: long-term means, drainage, topography, number of USGS sites by variable |
+| `figures/` | annual rainfall/PDSI by unit, storm counts by buffer, USGS annual series |
 
 ```bash
 python3 -m pytest -q tests

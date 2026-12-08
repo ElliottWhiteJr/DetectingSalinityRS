@@ -54,6 +54,10 @@ SLR_URL = "https://api.tidesandcurrents.noaa.gov/dpapi/prod/webapi/product/sealv
 NHD_BUCKET = "https://prd-tnm.s3.amazonaws.com/"
 NHD_PREFIX = "StagedProducts/Hydrography/NHDPlusHR/VPU/Current/GPKG/NHDPLUS_H_{hu4}_HU4_"
 UA = {"User-Agent": "DetectingSalinityRS-data-downloader"}
+NCLIMGRID_PRCP = "https://noaa-nclimgrid-monthly-pds.s3.amazonaws.com/nclimgrid_prcp.nc"
+CLIMDIV_DIR = "https://www.ncei.noaa.gov/monitoring-content/data/us/climdiv/monthly/current/"
+IBTRACS_NA = ("https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-"
+              "stewardship-ibtracs/v04r01/access/csv/ibtracs.NA.list.v04r01.csv")
 
 
 def fetch(url, dest: Path, retries=4, chunk=1 << 20):
@@ -215,10 +219,29 @@ def get_nhdplus(out: Path, hu4s, keep_zips=False):
             z.unlink()
 
 
+def get_climate(out: Path):
+    """nClimGrid monthly precipitation, climate-division PDSI/PHDI/ZNDX (+ polygons), IBTrACS NA."""
+    import re
+
+    env = out / "env"
+    fetch(NCLIMGRID_PRCP, env / "nclimgrid_prcp.nc")
+    listing = requests.get(CLIMDIV_DIR, headers=UA, timeout=60).text
+    for el in ("pdsidv", "phdidv", "zndxdv", "pcpndv"):
+        names = sorted(set(re.findall(rf"climdiv-{el}-v[0-9.]+-[0-9]{{8}}", listing)))
+        if not names:
+            raise IOError(f"no climdiv {el} file listed at {CLIMDIV_DIR}")
+        dest = env / f"climdiv-{el}.txt"
+        fetch(CLIMDIV_DIR + names[-1], dest)
+        (env / f"climdiv-{el}.version").write_text(names[-1] + "\n")
+    shp = fetch(CLIMDIV_DIR + "CONUS_CLIMATE_DIVISIONS.shp.zip", env / "CONUS_CLIMATE_DIVISIONS.shp.zip")
+    print(f"  climate divisions -> {shp}")
+    fetch(IBTRACS_NA, env / "ibtracs.NA.list.v04r01.csv")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="data")
-    ap.add_argument("--only", nargs="+", choices=["ccap", "wbd", "coastline", "slr", "nhdplus"],
+    ap.add_argument("--only", nargs="+", choices=["ccap", "wbd", "coastline", "slr", "nhdplus", "climate"],
                     help="subset of datasets (default: all)")
     ap.add_argument("--ccap-years", nargs="+", type=int, default=[1996, 2021])
     ap.add_argument("--wbd-regions", nargs="+", default=WBD_REGIONS)
@@ -227,7 +250,7 @@ def main():
     ap.add_argument("--tiles", help="tiles.csv from step 01: NHDPlus HU4s are derived from it")
     a = ap.parse_args()
     out = Path(a.out)
-    default = ["ccap", "wbd", "coastline", "slr"] + (["nhdplus"] if (a.tiles or a.nhd_hu4) else [])
+    default = ["ccap", "wbd", "coastline", "slr", "climate"] + (["nhdplus"] if (a.tiles or a.nhd_hu4) else [])
     want = set(a.only or default)
     failed = []
 
@@ -242,6 +265,7 @@ def main():
                      ("wbd", lambda: get_wbd(out, a.wbd_regions, a.keep_zips)),
                      ("coastline", lambda: get_coastline(out, keep_zips=a.keep_zips)),
                      ("slr", lambda: get_slr(out)),
+                     ("climate", lambda: get_climate(out)),
                      ("nhdplus", lambda: get_nhdplus(out, nhd_hu4s(), a.keep_zips))]:
         if name in want:
             try:
