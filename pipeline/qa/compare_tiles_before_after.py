@@ -10,8 +10,8 @@ ap = argparse.ArgumentParser(description=__doc__)
 ap.add_argument("--run", default="runs/v1")
 ap.add_argument("--old", required=True, help="dir with <tile>/<tile>_<y0>_<y1>.tif from the earlier run")
 ap.add_argument("--out", default=None)
-A = ap.parse_args()
-RUN, OLD = Path(A.run), Path(A.old)
+ARGS = ap.parse_args()
+RUN, OLD = Path(ARGS.run), Path(ARGS.old)
 wells = pd.read_csv(RUN / "tiles_wells.csv").tile_id
 rows = []
 for t in wells:
@@ -34,7 +34,7 @@ for t in wells:
             r[f"{k}_r"] = np.corrcoef(A[m[k]][both], B[m[k]][both])[0, 1] if both.sum() > 10 else np.nan
         rows.append(r)
 d = pd.DataFrame(rows)
-out = Path(A.out or RUN / "stats" / "qa" / "well_tiles_before_after.csv"); out.parent.mkdir(parents=True, exist_ok=True)
+out = Path(ARGS.out or RUN / "stats" / "qa" / "well_tiles_before_after.csv"); out.parent.mkdir(parents=True, exist_ok=True)
 d.to_csv(out, index=False)
 pd.set_option("display.width", 250)
 cols = ["tile", "epoch", "valid_px_before", "valid_px_after", "nobs_med_before", "nobs_med_after", "nobs_gain_pct",
