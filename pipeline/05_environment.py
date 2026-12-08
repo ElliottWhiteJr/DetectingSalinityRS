@@ -255,7 +255,7 @@ def step_trends(a, o):
         tu = env.trend_table(al, ["variable", "huc8"], min_years=a.min_years)
         tu["scale"] = "huc8"
         trows.append(tu)
-        srows.append(env.spatial_gradients(tu, u, ["variable"]))
+        srows.append(env.spatial_gradients(tu, u, ["variable"]).assign(scale="huc8"))
         ep = env.epoch_means(al, ["huc8", "variable"])
         ep.pivot_table(index=["huc8", "epoch"], columns="variable", values="value").reset_index().to_csv(
             o / "env_epoch.csv", index=False)

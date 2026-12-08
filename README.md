@@ -173,6 +173,29 @@ well salinity.
 - The 60 km coastal window includes New England red-maple swamps (ME, MA,
   CT); restrict `--huc8` regions if they are out of scope.
 
+### First real run of steps 3–5 (12 well tiles, 7 HUC8s)
+
+- Steps 3–4: all 12 well tiles sit on the coastal fringe, so only 3 of the 39
+  river basins have controls on their own river. Ten fall back to HUC6 and 26
+  have no controls, so the basin hypothesis tests are not meaningful until
+  upstream tiles are processed (the full `tiles.csv`). At the wells themselves,
+  higher median salinity goes with lower 2016–25 EVI (Spearman ρ = −0.55 for
+  `p50`, −0.60 for `gs`, −0.42 for `amp`). The two saltiest Suwannee wells
+  (T1W1, T1W2) have almost no seasonal amplitude (0.01, against 0.07–0.15 at
+  the fresher wells), as the 2021 paper reported.
+- Step 5 temporal trends (1980–2026; MK p < 0.05; Sen slope per year):
+  - Oct–Mar (dormant-season) rainfall fell 3.5–4.2 mm yr⁻¹ in every Big Bend
+    HUC8 and in coastal Louisiana. Annual totals and PDSI show no significant
+    trend.
+  - Gage height rose at 16 of 47 USGS gages and fell at 1.
+  - Specific conductance rose at 2 of 18 sites and fell at 2; salinity showed
+    no trend at any of 11 sites.
+  - Groundwater depth: water tables deepened at 7 of 15 Waccasassa wells and
+    rose at 12 of 28 Lower Neches wells.
+- Drainage density ranges from 0.35 km km⁻² (Lower Suwannee) to 1.9 km km⁻²
+  (Lower Neches). Canals and ditches make up 26% of channel length in the
+  Lower Suwannee and 33% in East Central Louisiana.
+
 ## Well-data QC rules
 
 - salinity ≥ 17.6 ppt removed (logger ceiling; 10% of *Ten Mile Test*)
