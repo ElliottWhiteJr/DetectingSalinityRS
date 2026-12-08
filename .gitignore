@@ -5,3 +5,5 @@ wells/out/
 __pycache__/
 .Rhistory
 .RData
+runs/
+.pytest_cache/

@@ -1,0 +1,152 @@
+"""Tests on synthetic data (no network): metrics recovery and the full
+tiles -> phenometrics -> extraction chain with a fake Landsat loader."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import rasterio
+from rasterio.transform import from_origin
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from swirs import landsat  # noqa: E402
+from swirs.ccap import GridReader, change_label  # noqa: E402
+from swirs.grid import Tile  # noqa: E402
+from swirs.metrics import epoch_metrics, harmonic_fit  # noqa: E402
+from swirs.tile import process_tile  # noqa: E402
+
+RNG = np.random.default_rng(42)
+
+
+def synth(t, mean, slope, amp, peak_doy, noise=0.02):
+    phase = 2 * np.pi * peak_doy / 365.25
+    return mean + slope * t + amp * np.cos(2 * np.pi * t - phase) + RNG.normal(0, noise, t.shape)
+
+
+def test_harmonic_fit_recovers_parameters_with_gaps():
+    t = np.sort(RNG.uniform(6, 16, 400))
+    truth = [(0.40, 0.000, 0.15, 150), (0.33, -0.004, 0.08, 120), (0.45, 0.002, 0.20, 200)]
+    y = np.column_stack([synth(t, *p) for p in truth])
+    y[RNG.random(y.shape) < 0.5] = np.nan  # clouds
+    m = epoch_metrics(t, y, t_mid=11.0)
+    for k, (mean, slope, amp, doy) in enumerate(truth):
+        assert abs(m["mean"][k] - (mean + slope * 11.0)) < 0.01
+        assert abs(m["slope"][k] - slope) < 0.002
+        assert abs(m["amp"][k] - amp) < 0.01
+        assert abs(m["peak_doy"][k] - doy) < 6
+        assert np.isclose(m["gs"][k], m["mean"][k] + m["amp"][k])
+    # lower amplitude & mean (SWI-like pixel) -> lower GS:DS ratio
+    assert m["gs_ds"][1] < m["gs_ds"][0]
+
+
+def test_too_few_observations_is_nan():
+    t = np.linspace(0, 1, 10)
+    y = np.full((10, 1), 0.4)
+    coef, rmse = harmonic_fit(t, y, min_obs=20)
+    assert np.isnan(coef).all() and np.isnan(rmse).all()
+
+
+def test_oli_harmonisation_and_qa():
+    dn = np.array([[0, 10000, 20000]], dtype="uint16")
+    r = landsat.reflectance(dn)
+    assert np.isnan(r[0, 0]) and np.isclose(r[0, 1], 10000 * 2.75e-5 - 0.2)
+    qa = np.array([21824, 22280, 1], dtype="uint16")  # clear L8, cloud, fill
+    e = landsat.evi(np.full(3, 0.03), np.full(3, 0.04), np.full(3, 0.30), qa)
+    assert np.isfinite(e[0]) and np.isnan(e[1]) and np.isnan(e[2])
+
+
+def test_change_label():
+    c0 = np.array([13, 13, 13, 13, 13, 2])
+    c1 = np.array([13, 14, 18, 21, 5, 13])
+    assert change_label(c0, c1).tolist() == [0, 1, 2, 3, 4, 255]
+
+
+# ---------------------------------------------------------------- end to end
+def _write_ccap(path, arr, crs, x0, y1):
+    with rasterio.open(path, "w", driver="GTiff", width=arr.shape[1], height=arr.shape[0], count=1,
+                       dtype="uint8", crs=crs, transform=from_origin(x0, y1, 30, 30), nodata=0) as d:
+        d.write(arr, 1)
+
+
+def test_end_to_end(tmp_path):
+    # Synthetic C-CAP in UTM 17N near the lower Suwannee (exercises reprojection)
+    n = 500
+    c96 = np.full((n, n), 8, "uint8")  # upland forest
+    c96[100:400, 100:400] = 13  # swamp
+    c16 = c96.copy()
+    c16[100:400, 100:200] = 18  # western third became marsh by 2016
+    x0, y1 = 305000.0, 3247000.0
+    _write_ccap(tmp_path / "c96.tif", c96, "EPSG:26917", x0, y1)
+    _write_ccap(tmp_path / "c16.tif", c16, "EPSG:26917", x0, y1)
+
+    # One well in the converted part, one in persistent swamp
+    from pyproj import Transformer
+
+    tr = Transformer.from_crs("EPSG:26917", "EPSG:4326", always_xy=True)
+    wells = []
+    for name, (i, j) in {"down": (250, 150), "up": (250, 350)}.items():
+        lon, lat = tr.transform(x0 + (j + 0.5) * 30, y1 - (i + 0.5) * 30)
+        wells.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
+                      "properties": {"well": name}})
+    (tmp_path / "wells.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": wells}))
+    pd.DataFrame({"well": ["down", "up"], "sal_median": [5.0, 0.2]}).to_csv(
+        tmp_path / "wells_summary.csv", index=False)
+
+    run = tmp_path / "run"
+    subprocess.run([sys.executable, ROOT / "pipeline/01_build_tiles.py", "--ccap", tmp_path / "c96.tif",
+                    "--wells", tmp_path / "wells.geojson", "--out", run], check=True)
+    tiles = pd.read_csv(run / "tiles.csv")
+    assert tiles.has_well.sum() >= 1
+    # CFS area survives reprojection (300 x 300 px = 81 km2)
+    assert abs(tiles.n_cfs.sum() * 900 / 1e6 - 81) < 2
+
+    # Fake STAC + loader: EVI signal depends on the 2016 C-CAP class at each pixel
+    dates = pd.date_range("1986-01-01", "2025-12-31", freq="16D")
+    items = [SimpleNamespace(datetime=d.to_pydatetime(), properties={}) for d in dates]
+
+    def fake_search(bbox, start, end):
+        assert -84 < bbox[0] < -82 and 28 < bbox[1] < 30
+        return items
+
+    reader16 = GridReader([tmp_path / "c16.tif"])
+    current = {}
+
+    def fake_load(sub, gb):
+        times = pd.DatetimeIndex([i.datetime for i in sub])
+        t = landsat.decimal_years(times.values)
+        cls = reader16.read(current["tile"])
+        amp = np.where(cls == 18, 0.06, 0.15)[None]
+        mean = np.where(cls == 18, 0.30, 0.40)[None]
+        cube = mean + amp * np.cos(2 * np.pi * t[:, None, None] - 2.4) + RNG.normal(0, .02, (len(t), *cls.shape))
+        cube[RNG.random(cube.shape) < 0.4] = np.nan
+        return times, cube.astype("float32")
+
+    with GridReader([tmp_path / "c96.tif"]) as c0, GridReader([tmp_path / "c16.tif"]) as c1:
+        for r in tiles.itertuples():
+            current["tile"] = Tile.from_id(r.tile_id)
+            res = process_tile(current["tile"], run, c0, c1, all_pixels=bool(r.has_well),
+                               search_fn=fake_search, load_fn=fake_load)
+            assert res["status"] in ("ok", "no_cfs"), res
+        again = process_tile(current["tile"], run, c0, c1, search_fn=fake_search, load_fn=fake_load)
+        assert again["status"] == "exists"
+    reader16.close()
+
+    subprocess.run([sys.executable, ROOT / "pipeline/03_extract.py", "--run", run,
+                    "--wells", tmp_path / "wells.geojson", "--wells-summary", tmp_path / "wells_summary.csv",
+                    "--n-per-tile", "2000"], check=True)
+    w = pd.read_csv(run / "wells_phenometrics.csv").set_index("well")
+    for e in ("1986_1995", "2016_2025"):
+        assert w.loc["down", f"amp_{e}"] < w.loc["up", f"amp_{e}"]
+        assert w.loc["down", f"p50_{e}"] < w.loc["up", f"p50_{e}"]
+        assert abs(w.loc["up", f"amp_{e}"] - 0.15) < 0.02
+    assert w.loc["down", "ccap_label"] == 2 and w.loc["up", "ccap_label"] == 0
+
+    s = pd.read_parquet(run / "cfs_samples.parquet")
+    g = s.groupby("ccap_label_name")["gs_ds_2006_2015"].median()
+    assert g["to_marsh"] < g["persistent_pfo"]
+    assert {"lon", "lat", "x", "y"} <= set(s.columns)

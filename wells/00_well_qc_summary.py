@@ -1,13 +1,13 @@
 """
 QC and summarise the Gulf of Mexico groundwater-well records (2015-2018) so
-they can be joined to the Landsat phenometrics (gee/01_phenometrics.py) as
+they can be joined to the Landsat phenometrics (pipeline/03_extract.py) as
 salinity "ground truth" for the basin-scale model.
 
 Inputs : 15-min salinity (ppt) and water level (cm) CSVs, the wells KMZ.
 Outputs (in ./out/):
   wells_daily.csv      daily mean salinity / water level per well (QC'd)
   wells_summary.csv    one row per well: exposure metrics + coordinates
-  wells.geojson        same, as points (upload to GEE as a table asset)
+  wells.geojson        same, as points (input to pipeline/01 and 03)
 
 Usage:
   python3 wells/00_well_qc_summary.py SALINITY.csv WATERLEVEL.csv WELLS.kmz
