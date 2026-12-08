@@ -53,14 +53,20 @@ def geobox_for(x0, y0, x1, y1):
     return GeoBox((h, w), Affine(RES, 0, x0, 0, -RES, y1), GCRS(CRS))
 
 
-def pick_scene(gb, years=("2019-01-01", "2021-12-31"), cc=(15, 45)):
+def pick_scene(gb, years=("2018-01-01", "2023-12-31"), cc=(10, 45)):
+    """Landsat 8 scene whose footprint contains the whole window, partly cloudy, near June."""
+    from shapely.geometry import box as sbox, shape
+
     bb = gb.extent.to_crs("EPSG:4326").boundingbox
+    win = sbox(*bb).buffer(0.02)
     items = landsat.search(tuple(bb), *years, max_cloud=cc[1])
     items = [i for i in items if i.properties.get("platform") == "landsat-8"
-             and i.properties.get("eo:cloud_cover", 100) >= cc[0]]
-    # mid-growing-season scene with partial cloud, so filtering is visible
+             and i.properties.get("eo:cloud_cover", 100) >= cc[0]
+             and shape(i.geometry).contains(win)]
+    if not items:
+        raise SystemExit("no Landsat 8 scene covers the whole window; try --tile or other years")
     items.sort(key=lambda i: (abs(i.datetime.month - 6), -i.properties["eo:cloud_cover"]))
-    return items[0]
+    return items
 
 
 def load_scene(item, gb):
@@ -148,26 +154,33 @@ def main():
     up = w[w[nm] == a.up_well].geometry.iloc[0]
     dn = w[w[nm] == a.down_well].geometry.iloc[0]
 
-    if cache.exists():
-        z = np.load(cache, allow_pickle=True)
+    scache = cache.with_name(cache.stem + "_scene.npz")
+    tcache = cache.with_name(cache.stem + "_series.npz")
+    if scache.exists():
+        z = np.load(scache, allow_pickle=True)
         refl = z["refl"].item(); qa = z["qa"]; scene_id = str(z["scene"])
+    else:
+        for item in pick_scene(gb)[:6]:
+            refl, qa = load_scene(item, gb)
+            valid = np.isfinite(refl["red"]).mean()
+            bad = ((qa & landsat.QA_BAD) != 0).mean()
+            print("scene", item.id, item.properties["eo:cloud_cover"], f"valid {valid:.2f} masked {bad:.2f}")
+            if valid > 0.98 and 0.08 < bad < 0.6:
+                break
+        scene_id = item.id
+        np.savez_compressed(scache, refl=np.array(refl, dtype=object), qa=qa, scene=scene_id)
+    if tcache.exists():
+        z = np.load(tcache, allow_pickle=True)
         tu, eu, fu = pd.DatetimeIndex(z["tu"]), z["eu"], z["fu"].item()
         td, ed, fd = pd.DatetimeIndex(z["td"]), z["ed"], z["fd"].item()
     else:
-        item = pick_scene(gb)
-        scene_id = item.id
-        print("scene", scene_id, item.properties["eo:cloud_cover"])
-        refl, qa = load_scene(item, gb)
-        print("series", a.up_well)
         tu, eu, fu = pixel_series(up.x, up.y)
-        print("series", a.down_well)
         td, ed, fd = pixel_series(dn.x, dn.y)
-        np.savez_compressed(cache, refl=np.array(refl, dtype=object), qa=qa, scene=scene_id,
-                            tu=tu.values, eu=eu, fu=np.array(fu, dtype=object),
+        np.savez_compressed(tcache, tu=tu.values, eu=eu, fu=np.array(fu, dtype=object),
                             td=td.values, ed=ed, fd=np.array(fd, dtype=object))
 
     fig = plt.figure(figsize=(12, 7.4))
-    gs = fig.add_gridspec(2, 8, height_ratios=[1, 1.05], hspace=0.34, wspace=0.9)
+    gs = fig.add_gridspec(2, 8, height_ratios=[1, 1.05], hspace=0.3, wspace=0.75)
     ext = (gb.extent.boundingbox.left, gb.extent.boundingbox.right, gb.extent.boundingbox.bottom,
            gb.extent.boundingbox.top)
 
@@ -202,7 +215,8 @@ def main():
     ax = fig.add_subplot(gs[0, 6:8])
     r0 = int(round((gb.extent.boundingbox.top - y1) / RES)); c0 = int(round((x0 - gb.extent.boundingbox.left) / RES))
     panel_stack(ax, ev[r0:r0 + 256, c0:c0 + 256], cmap)
-    ax.set_title("D) Iterate A – C (≈400–700 scenes / epoch)")
+    ax.set_title("D) Iterate A – C")
+    ax.text(0.5, -0.02, "≈150–700 scenes per epoch", transform=ax.transAxes, ha="center", fontsize=7.5)
 
     # E) time series with harmonic fit
     ax = fig.add_subplot(gs[1, 0:3])
@@ -214,9 +228,11 @@ def main():
         dates = pd.Timestamp("2000-01-01") + pd.to_timedelta(tt * 365.25, unit="D")
         ax.plot(dates, fit_curve(f, tt), color=col, lw=2.0, label=lab)
     ax.set_ylim(0, 1); ax.set_ylabel("EVI"); ax.set_xlabel("Date")
-    ax.set_title("E) Timeseries + per-pixel harmonic fit (2016–2025 epoch)")
+    import matplotlib.dates as mdates
+    ax.xaxis.set_major_locator(mdates.YearLocator(2)); ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    ax.set_title("E) Timeseries + harmonic fit (2016–2025)")
     ax.legend(loc="upper left", frameon=False, fontsize=8)
-    ax.text(0.99, 0.04, "EVI = b₀ + b₁t + Σ [cₖcos(2πkt) + sₖsin(2πkt)]",
+    ax.text(0.99, 0.04, "EVI = b₀ + b₁t + c cos 2πt + s sin 2πt",
             transform=ax.transAxes, ha="right", fontsize=8)
 
     # F) fitted average year with GS peak / DS trough
@@ -231,6 +247,7 @@ def main():
         ax.annotate("", xy=(doy[k1] * 12 + 0.5, yv[k2]), xytext=(doy[k1] * 12 + 0.5, yv[k1]),
                     arrowprops=dict(arrowstyle="<->", color=col, lw=1))
     ax.set_xlim(0.5, 12.5); ax.set_ylim(0, 0.8); ax.set_xlabel("Month"); ax.set_ylabel("EVI")
+    ax.set_xticks([1, 3, 5, 7, 9, 11])
     ax.set_title("F) Phenometrics")
     ax.text(0.03, 0.96, "▲ GS peak   ▼ DS trough\n↕ amplitude; GS:DS ratio",
             transform=ax.transAxes, va="top", fontsize=7.5)
@@ -268,10 +285,12 @@ def main():
     ww = w[(w.geometry.x > gx0) & (w.geometry.x < gx1) & (w.geometry.y > gy0) & (w.geometry.y < gy1)]
     axg.plot(ww.geometry.x, ww.geometry.y, "k^", ms=5)
     axg.set_xlim(gx0, gx1); axg.set_ylim(gy0, gy1); axg.set_xticks([]); axg.set_yticks([])
+    axg.set_xlabel(""); axg.set_ylabel("")
     axg.set_aspect("equal")
     sc = plt.cm.ScalarMappable(cmap="viridis", norm=plt.Normalize(0, 120))
-    cb = fig.colorbar(sc, ax=axg, fraction=0.04, pad=0.02); cb.set_label("channel km to coast", fontsize=7)
-    axg.set_title("G) Controls along the channel")
+    cb = fig.colorbar(sc, ax=axg, orientation="horizontal", fraction=0.05, pad=0.03)
+    cb.set_label("channel distance to coast (km)", fontsize=7); cb.ax.tick_params(labelsize=7)
+    axg.set_title("G) River controls")
     axg.text(0.02, 0.02, "● control  ● exposed  ▲ well\n(green: 1996 swamp)", transform=axg.transAxes,
              fontsize=6.5, bbox=dict(fc="white", ec="none", pad=1))
 
@@ -283,14 +302,14 @@ def main():
         for sel, col in ((g.ctrl1 | g.ctrl6, UP), (g.group == "exposed", DOWN)):
             v = g.loc[sel, "p50"].dropna().values
             if len(v) > 5:
-                axh.plot(kde(v, xs), xs, color=col, lw=2.4)
-                axh.axhline(np.median(v), color=col, ls="--", lw=2)
-        axh.set_ylim(0, 0.8); axh.set_xlabel("Density"); axh.set_ylabel("median EVI")
+                axh.plot(xs, kde(v, xs), color=col, lw=2.4)
+                axh.axvline(np.median(v), color=col, ls="--", lw=2)
+        axh.set_xlim(0, 0.8); axh.set_xlabel("median EVI"); axh.set_ylabel("Density")
     else:
         xs = np.linspace(0, 1, 300)
         yb = np.exp(-((xs - 0.3) / 0.1) ** 2) + np.exp(-((xs - 0.7) / 0.1) ** 2)
-        axh.plot(yb, xs, color="#203f9a", lw=2.4); axh.axhline(0.5, color="red", ls="--", lw=2)
-        axh.set_xticks([]); axh.set_ylabel("EVI")
+        axh.plot(xs, yb, color="#203f9a", lw=2.4); axh.axvline(0.5, color="red", ls="--", lw=2)
+        axh.set_yticks([]); axh.set_xticks([0, 1]); axh.set_xlabel("EVI"); axh.set_ylabel("Density")
     axh.set_title("H) Distribution")
 
     fig.savefig(out, dpi=300, bbox_inches="tight")
