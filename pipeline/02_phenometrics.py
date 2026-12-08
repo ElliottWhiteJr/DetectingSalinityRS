@@ -66,6 +66,8 @@ def main():
                        "trace": traceback.format_exc(limit=3)}
             res["seconds"] = round(time.time() - t0, 1)
             res = {k2: (str(v) if isinstance(v, dict) else v) for k2, v in res.items()}
+            if res.get("failed_reads"):
+                res["failed_reads"] = sorted(set(res["failed_reads"]))[:100]
             fh.write(json.dumps(res) + "\n")
             fh.flush()
             print(f"[{k}/{len(tiles)}] {r.tile_id} {res['status']} {res['seconds']}s"

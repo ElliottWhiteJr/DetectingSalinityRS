@@ -4,6 +4,8 @@ Default source: Microsoft Planetary Computer (free, no account; URLs are
 signed automatically). Data are streamed as Cloud-Optimized GeoTIFF windows,
 so only the pixels of the requested tile are downloaded.
 """
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -65,6 +67,7 @@ class _ReadFailures:
         import logging
 
         self.n = self.n403 = 0
+        self.failed = []  # "item/asset: reason" (query string removed)
         outer = self
 
         class H(logging.Handler):
@@ -73,6 +76,8 @@ class _ReadFailures:
                 if "read failure" in msg.lower() or "failed to read" in msg.lower():
                     outer.n += 1
                     outer.n403 += "403" in msg
+                    m = re.search(r"/([^/?]+/[^/?]+\.TIF)[^ ]*.*reason: '([^']*)'", msg, re.I)
+                    outer.failed.append(f"{m.group(1)}: {m.group(2)}" if m else msg[:200])
 
         self.h = H(level=logging.WARNING)
 
@@ -89,6 +94,8 @@ class _ReadFailures:
 # Planetary Computer SAS tokens live ~45 min (per process, cached) and the client only
 # renews them when < 60 s remain, so a long tile kept reading with an expired token and
 # odc silently skipped the 403s. Every chunk is now re-signed with >= MIN_TTL_S left.
+# Note: attaching a handler to the root logger disables Python's last-resort stderr
+# output, so failed reads are recorded in the tile log ("failed_reads") instead.
 MIN_TTL_S = 20 * 60
 CHUNK_ITEMS = 40
 
@@ -138,7 +145,9 @@ def _load_chunk(items, geobox, workers, sign=True, retries=2, stats=None):
         if stats is not None:
             stats["read_failures"] = stats.get("read_failures", 0) + rf.n
             stats["read_403"] = stats.get("read_403", 0) + rf.n403
-        if rf.n403 == 0 or not sign:
+        if rf.n403 == 0 or not sign or attempt == retries:
+            if stats is not None and rf.failed:  # reads still missing after the last attempt
+                stats.setdefault("failed_reads", []).extend(sorted(set(rf.failed))[:50])
             break
         if stats is not None:
             stats["chunk_retries"] = stats.get("chunk_retries", 0) + 1
