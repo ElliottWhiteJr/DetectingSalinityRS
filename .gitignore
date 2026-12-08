@@ -1,0 +1,7 @@
+# raw logger data and derived outputs stay out of git
+data/
+wells/out/
+*.kmz
+__pycache__/
+.Rhistory
+.RData
