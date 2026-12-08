@@ -53,7 +53,7 @@ def extract_wells(run, wells_geojson, summary_csv, half=1):
         t = Tile.containing(pt.x, pt.y)
         arr = read_epochs(run, t)
         i, j = t.pixel(pt.x, pt.y)
-        rec = {"well": well, "tile_id": t.id}
+        rec = {"well": well, "tile_id": t.id, "x": pt.x, "y": pt.y}
         for k, a in arr.items():
             if k in ("cfs", "ccap_label"):
                 rec[k] = int(a[i, j])
@@ -169,11 +169,13 @@ def main():
 
     if a.wells:
         wdf = extract_wells(run, a.wells, a.wells_summary)
+        wdf = add_covariates(wdf.dropna(subset=["x"]), a.dem, a.shoreline, a.huc8)
         wdf.to_csv(run / "wells_phenometrics.csv", index=False)
         print(f"wells -> {run / 'wells_phenometrics.csv'} ({len(wdf)} rows)")
     s = sample_tiles(run, run / "tiles.csv", a.n_per_tile)
     s = add_covariates(s, a.dem, a.shoreline, a.huc8)
     s.to_parquet(run / "cfs_samples.parquet", index=False)
+    s.to_csv(run / "cfs_samples.csv.gz", index=False, float_format="%.5g")  # for R without arrow
     print(f"samples -> {run / 'cfs_samples.parquet'} ({len(s):,} pixels)")
 
 

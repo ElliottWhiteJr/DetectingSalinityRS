@@ -42,7 +42,8 @@ swirs/            library
 wells/00_well_qc_summary.py   QC + exposure metrics for the 2015–18 well network
 pipeline/01_build_tiles.py    which tiles contain CFS (or a well)
 pipeline/02_phenometrics.py   per-tile Landsat processing (resumable, SLURM-array ready)
-pipeline/03_extract.py        wells_phenometrics.csv + cfs_samples.parquet (+ covariates)
+pipeline/03_extract.py        wells_phenometrics.csv + cfs_samples.parquet/.csv.gz (+ covariates)
+stats/04_river_controls.R     river controls, hypothesis tests, gradient GAMs, early warning, well calibration
 tests/                        synthetic-data tests, incl. an end-to-end run
 ```
 
@@ -90,6 +91,29 @@ failures are logged in `runs/v1/logs/` and retried on the next run)
 ```bash
 python3 pipeline/03_extract.py --run runs/v1 --wells wells/out/wells.geojson --wells-summary wells/out/wells_summary.csv --dem 3dep --shoreline data/coastline_gulf_atlantic.gpkg --huc8 data/wbd_hu8.gpkg
 ```
+
+```bash
+Rscript stats/04_river_controls.R --run runs/v1
+```
+
+Step 4 (R: dplyr, tidyr, mgcv, ggplot2; arrow optional) assigns controls per
+river basin instead of hand-picked pairs:
+
+- **control** = persistent swamp (PFO in both 1996 and 2021 C-CAP) at or above
+  the basin's upper-quartile elevation (and ≥ 2 m) and at or above its median
+  distance to the coast; **exposed** = swamp ≤ 1.5 m NAVD88. The basin is the
+  HUC8, or its HUC6 when the HUC8 has < 30 control pixels (all thresholds are
+  options).
+- Each 2021 hypothesis is tested per basin on the last epoch (H1A/B, H2A,
+  H3A–C) or on the change from first to last epoch (H2B, H2C, H3D), with
+  rank-biserial effect sizes and thinning to 200 pixels per group to limit
+  pseudo-replication → `hypothesis_support_summary.csv` is the basin-scale
+  version of Table 3.
+- Departures from the control median are modelled along elevation, distance
+  to coast and latitude with a basin random effect (`bam`).
+- Early warning: do 1986–95 departures predict 1996→2021 swamp loss beyond
+  elevation and distance alone? (AUC, cross-validated by basin)
+- Wells: Spearman correlation of median salinity with each departure.
 
 ```bash
 python3 -m pytest -q tests
