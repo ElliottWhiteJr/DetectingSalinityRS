@@ -13,9 +13,9 @@ from .metrics import METRICS, epoch_metrics
 EPOCHS = [(1986, 1995), (1996, 2005), (2006, 2015), (2016, 2025)]
 
 
-def tile_paths(out_dir, tile: Tile):
+def tile_paths(out_dir, tile: Tile, epochs=EPOCHS):
     d = Path(out_dir) / "tiles" / tile.id
-    return d, {e: d / f"{tile.id}_{e[0]}_{e[1]}.tif" for e in EPOCHS}, d / f"{tile.id}_mask.tif"
+    return d, {e: d / f"{tile.id}_{e[0]}_{e[1]}.tif" for e in epochs}, d / f"{tile.id}_mask.tif"
 
 
 def _profile(tile, count, dtype, nodata):
@@ -55,8 +55,9 @@ def process_tile(tile: Tile, out_dir, ccap0, ccap1=None, all_pixels=False, epoch
     from .landsat import load_evi, search
 
     search_fn = search_fn or search
-    load_fn = load_fn or (lambda items, gb: load_evi(items, gb, workers=workers))
-    d, epoch_paths, mask_path = tile_paths(out_dir, tile)
+    stats = {}
+    load_fn = load_fn or (lambda items, gb: load_evi(items, gb, workers=workers, stats=stats))
+    d, epoch_paths, mask_path = tile_paths(out_dir, tile, epochs)
     todo = [e for e in epochs if overwrite or not epoch_paths[e].exists()]
     if not todo:
         return {"tile": tile.id, "status": "exists"}
@@ -86,7 +87,7 @@ def process_tile(tile: Tile, out_dir, ccap0, ccap1=None, all_pixels=False, epoch
                           min_obs=min_obs)
         write_metrics(epoch_paths[(y0, y1)], tile, m, pix)
         done[(y0, y1)] = len(times)
-    return {"tile": tile.id, "status": "ok", "n_pixels": int(pix.sum()), "scenes": done}
+    return {"tile": tile.id, "status": "ok", "n_pixels": int(pix.sum()), "scenes": done, **stats}
 
 
 def _year(item):

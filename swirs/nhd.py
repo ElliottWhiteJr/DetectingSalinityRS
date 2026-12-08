@@ -91,10 +91,11 @@ def merge_distributaries(gpkg, riv, min_ratio=0.5, max_local_ratio=0.25, max_loc
     NHDPlusFlow table, a terminal system B fed by system A is merged into A when
 
       * B's outlet drainage area is >= min_ratio of A's (B carries A's water), and
-      * B's own local catchment is <= max_local_ratio of A's (B is mostly channel,
-        like a delta pass), and optionally <= max_local_km2.
+      * B's own local catchment is <= max_local_ratio of the catchment of the
+        system A belongs to (B is mostly channel, like a delta pass), and
+        optionally <= max_local_km2.
 
-    Each B attaches to one donor only (the one with the largest local catchment).
+    Each B attaches to one donor system only (the largest local catchment).
     The second test keeps separate basins that only receive a diversion. For example,
     the Barataria Basin gets Mississippi water through Davis Pond, so its outlet
     TotDASqKm equals the Mississippi's, yet it drains thousands of km2 of its own.
@@ -116,25 +117,43 @@ def merge_distributaries(gpkg, riv, min_ratio=0.5, max_local_ratio=0.25, max_loc
     f = f[f.a != f.b].drop_duplicates()
     f["da_a"], f["da_b"] = f.a.map(da), f.b.map(da)
     f["loc_a"], f["loc_b"] = f.a.map(loc), f.b.map(loc)
-    ok = (f.da_a > 0) & (f.da_b > 0) & (f.da_b >= min_ratio * f.da_a)
-    ok &= f.loc_b <= max_local_ratio * f.loc_a
+    f = f[(f.da_a > 0) & (f.da_b > 0) & (f.da_b >= min_ratio * f.da_a)]
     if max_local_km2 is not None:
-        ok &= f.loc_b <= max_local_km2
-    f = f[ok]
+        f = f[f.loc_b <= max_local_km2]
+    donors = f.groupby("b")["a"].apply(list).to_dict()
 
-    # each qualifying receiver attaches to ONE donor (largest local catchment). Union-find
-    # over all links would chain two large basins that share a small pass or canal;
-    # here every step goes to a >= 1/max_local_ratio larger catchment, so chains end
-    # at a basin that is no one's distributary and there are no cycles.
-    best = (f.sort_values(["b", "loc_a"], ascending=[True, False]).drop_duplicates("b")
-            .set_index("b")["a"].to_dict())
+    # A receiver b attaches to the donor whose ROOT system has the largest local
+    # catchment, provided loc_b <= max_local_ratio * that root's catchment. Comparing
+    # against the root (not the donor terminal) lets a pass fed through other small
+    # passes still join its river (Suwannee delta), while a basin that only receives
+    # a diversion stays separate (Barataria vs the leveed Mississippi). Passes can feed
+    # each other in any order, so attachment repeats until nothing changes. Every
+    # attachment goes to a root with a >= 1/ratio larger catchment, so no cycles form.
+    parent = {}
 
     def find(x):
-        seen = set()
-        while x in best and x not in seen:
-            seen.add(x)
-            x = best[x]
+        while x in parent:
+            x = parent[x]
         return x
+
+    order = list(riv.sort_values("local_area_km2", ascending=False)["terminalpa"])
+    changed = True
+    while changed:
+        changed = False
+        for bt in order:
+            if bt in parent:
+                continue
+            best_root, best_loc = None, -1.0
+            for at in donors.get(bt, []):
+                r = find(at)
+                if r == bt:
+                    continue
+                lr = loc.get(r, 0.0)
+                if loc.get(bt, 0.0) <= max_local_ratio * lr and lr > best_loc:
+                    best_root, best_loc = r, lr
+            if best_root is not None:
+                parent[bt] = best_root
+                changed = True
 
     g = riv[["terminalpa", "outlet_da_km2", "local_area_km2", "name", "main_len_km"]].copy()
     g["root"] = g["terminalpa"].map(find)

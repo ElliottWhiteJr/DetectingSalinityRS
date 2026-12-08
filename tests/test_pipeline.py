@@ -213,12 +213,15 @@ def test_merge_distributaries_rules(tmp_path):
 
     # terminal systems: (id, outlet DA, local catchment km2)
     sys_ = {1: ("Main River", 1e6, 1000.0), 2: ("Main Pass", 1e6, 10.0),
-            3: ("Basin Bayou", 1e6, 800.0), 4: ("Shared Pass", 1e6, 5.0), 5: ("Small Creek", 60.0, 50.0)}
+            3: ("Basin Bayou", 1e6, 800.0), 4: ("Shared Pass", 1e6, 5.0), 5: ("Small Creek", 60.0, 50.0),
+            6: ("Sub Pass", 1e6, 8.0), 7: ("Tiny Pass", 1e6, 6.0)}
     # one flowline per system (NHDPlusID = 100 + terminal id)
     vaa = pd.DataFrame({"NHDPlusID": [100.0 + t for t in sys_], "TerminalPa": [float(t) for t in sys_]})
     # links: main -> pass, main -> basin (diversion), main & basin -> shared pass, main -> creek
-    flow = pd.DataFrame({"FromNHDPID": [101.0, 101.0, 101.0, 103.0, 101.0],
-                         "ToNHDPID": [102.0, 103.0, 104.0, 104.0, 105.0]})
+    # sub pass is fed only through the main pass (local 8 > 0.25 * 10, but << river)
+    # and a sub pass fed only via a smaller pass (visited after it): main -> pass -> tiny -> sub
+    flow = pd.DataFrame({"FromNHDPID": [101.0, 101.0, 101.0, 103.0, 101.0, 102.0, 107.0],
+                         "ToNHDPID": [102.0, 103.0, 104.0, 104.0, 105.0, 107.0, 106.0]})
     gpkg = tmp_path / "t.gpkg"
     pyogrio.write_dataframe(vaa, gpkg, layer="NHDPlusFlowlineVAA")
     pyogrio.write_dataframe(flow, gpkg, layer="NHDPlusFlow", append=True)
@@ -226,12 +229,13 @@ def test_merge_distributaries_rules(tmp_path):
                         "outlet_da_km2": [v[1] for v in sys_.values()],
                         "local_area_km2": [v[2] for v in sys_.values()],
                         "name": [v[0] for v in sys_.values()],
-                        "main_len_km": [100.0, 5.0, 60.0, 2.0, 10.0]})
+                        "main_len_km": [100.0, 5.0, 60.0, 2.0, 10.0, 3.0, 1.0]})
     g = nhd.merge_distributaries(str(gpkg), riv).set_index("terminalpa")
     rid = g.river_id
     assert rid[2.0] == rid[1.0] == 1.0          # pass joins the river
     assert rid[4.0] == 1.0                      # shared pass goes to the larger donor only
+    assert rid[6.0] == rid[7.0] == 1.0          # passes fed through smaller passes join the river
     assert rid[3.0] == 3.0                      # diversion-fed basin stays its own system
     assert rid[5.0] == 5.0                      # canal-linked creek (small DA) stays separate
     assert g.river_name[2.0] == "Main River" and g.river_name[3.0] == "Basin Bayou"
-    assert g.river_local_km2[1.0] == 1015.0
+    assert g.river_local_km2[1.0] == 1029.0

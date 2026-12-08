@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--workers", type=int, default=8, help="parallel COG reads per tile")
     ap.add_argument("--min-obs", type=int, default=20)
     ap.add_argument("--limit", type=int, help="process at most N tiles (testing)")
+    ap.add_argument("--overwrite", action="store_true", help="recompute epochs that already exist")
     a = ap.parse_args()
 
     tiles = pd.read_csv(a.tiles)
@@ -58,7 +59,8 @@ def main():
             try:
                 res = process_tile(Tile.from_id(r.tile_id), a.out, c0, c1 if c1 else None,
                                    all_pixels=bool(r.has_well), epochs=epochs,
-                                   min_obs=a.min_obs, workers=a.workers)
+                                   min_obs=a.min_obs, workers=a.workers,
+                                   overwrite=a.overwrite)
             except Exception as e:  # keep going; failed tiles are re-tried on the next run
                 res = {"tile": r.tile_id, "status": "error", "error": repr(e),
                        "trace": traceback.format_exc(limit=3)}
@@ -66,7 +68,8 @@ def main():
             res = {k2: (str(v) if isinstance(v, dict) else v) for k2, v in res.items()}
             fh.write(json.dumps(res) + "\n")
             fh.flush()
-            print(f"[{k}/{len(tiles)}] {r.tile_id} {res['status']} {res['seconds']}s", flush=True)
+            print(f"[{k}/{len(tiles)}] {r.tile_id} {res['status']} {res['seconds']}s"
+                  f" read_failures={res.get('read_failures', 0)} 403={res.get('read_403', 0)}", flush=True)
 
 
 if __name__ == "__main__":

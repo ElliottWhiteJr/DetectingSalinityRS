@@ -161,7 +161,15 @@ def main():
     out["n_cfs"], out["has_well"] = out.n_pfo, False
     cols = ["tile_id", "row", "col", "xmin", "ymin", "xmax", "ymax", "n_cfs", "has_well", "chosen_for",
             "median_channel_km"]
-    out[cols].sort_values("tile_id").to_csv(a.out, index=False)
+    # order round-robin by rank within each group so a partial run covers every group
+    rank = {}
+    for g in groups:
+        if g in sc:
+            ids = sc[sc.tile_id.isin(out.tile_id) & sc[g].notna()].sort_values(g, ascending=False).tile_id
+            for i, t in enumerate(t for t in ids if g in keep.get(t, [])):
+                rank[t] = min(rank.get(t, 10 ** 6), i)
+    out["rank"] = out.tile_id.map(rank)
+    out.sort_values(["rank", "tile_id"])[cols].to_csv(a.out, index=False)
     sc.to_csv(Path(a.out).with_suffix(".scores.csv"), index=False)
     print(f"\n{len(out)} tiles -> {a.out} (~{len(out) * 17 / 60:.1f} tile-hours of Landsat processing)")
 

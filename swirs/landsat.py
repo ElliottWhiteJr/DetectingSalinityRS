@@ -58,30 +58,122 @@ def evi(blue, red, nir, qa):
     return e.astype("float32")
 
 
-def _load_group(items, geobox, oli: bool, workers: int):
+class _ReadFailures:
+    """Counts the read failures odc/rasterio log (and skip) with fail_on_error=False."""
+
+    def __init__(self):
+        import logging
+
+        self.n = self.n403 = 0
+        outer = self
+
+        class H(logging.Handler):
+            def emit(self, rec):
+                msg = rec.getMessage()
+                if "read failure" in msg.lower() or "failed to read" in msg.lower():
+                    outer.n += 1
+                    outer.n403 += "403" in msg
+
+        self.h = H(level=logging.WARNING)
+
+    def __enter__(self):
+        import logging
+        logging.getLogger().addHandler(self.h)
+        return self
+
+    def __exit__(self, *exc):
+        import logging
+        logging.getLogger().removeHandler(self.h)
+
+
+# Planetary Computer SAS tokens live ~45 min (per process, cached) and the client only
+# renews them when < 60 s remain, so a long tile kept reading with an expired token and
+# odc silently skipped the 403s. Every chunk is now re-signed with >= MIN_TTL_S left.
+MIN_TTL_S = 20 * 60
+CHUNK_ITEMS = 40
+
+
+def fresh_sign(items, min_ttl_s=MIN_TTL_S):
+    """Re-sign STAC items with a SAS token valid for at least min_ttl_s seconds."""
+    import planetary_computer
+    from planetary_computer import sas
+
+    for k, tok in list(sas.TOKEN_CACHE.items()):
+        if tok.ttl() < min_ttl_s:
+            del sas.TOKEN_CACHE[k]
+    out = []
+    for it in items:
+        it = it.clone()
+        for a in it.assets.values():
+            a.href = a.href.split("?", 1)[0]
+        out.append(planetary_computer.sign(it))
+    return out
+
+
+def date_chunks(items, size=CHUNK_ITEMS):
+    """Split items into chunks of ~size without splitting a solar day across chunks."""
+    items = sorted(items, key=lambda i: str(i.properties.get("datetime") or i.datetime))
+    chunks, cur, last_day = [], [], None
+    for it in items:
+        day = str(it.properties.get("datetime") or it.datetime)[:10]
+        if len(cur) >= size and day != last_day:
+            chunks.append(cur)
+            cur = []
+        cur.append(it)
+        last_day = day
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def _load_chunk(items, geobox, workers, sign=True, retries=2, stats=None):
     import odc.stac
 
+    for attempt in range(retries + 1):
+        its = fresh_sign(items, MIN_TTL_S if attempt == 0 else 10 ** 9) if sign else items
+        with _ReadFailures() as rf:
+            ds = odc.stac.load(its, bands=BANDS, geobox=geobox, groupby="solar_day",
+                               resampling="nearest", pool=workers, fail_on_error=False)
+            vals = {k: ds[k].values for k in BANDS}  # reads happen here (lazy otherwise)
+        if stats is not None:
+            stats["read_failures"] = stats.get("read_failures", 0) + rf.n
+            stats["read_403"] = stats.get("read_403", 0) + rf.n403
+        if rf.n403 == 0 or not sign:
+            break
+        if stats is not None:
+            stats["chunk_retries"] = stats.get("chunk_retries", 0) + 1
+    return pd.DatetimeIndex(ds.time.values), vals
+
+
+def _load_group(items, geobox, oli: bool, workers: int, sign=True, stats=None):
     if not items:
         return None
-    ds = odc.stac.load(items, bands=BANDS, geobox=geobox, groupby="solar_day",
-                       resampling="nearest", pool=workers, fail_on_error=False)
-    refl = {k: reflectance(ds[k].values) for k in BANDS[:3]}
+    times, vals = [], {k: [] for k in BANDS}
+    for ch in date_chunks(items):
+        t, v = _load_chunk(ch, geobox, workers, sign=sign, stats=stats)
+        times.append(t.values)
+        for k in BANDS:
+            vals[k].append(v[k])
+    times = np.concatenate(times)
+    v = {k: np.concatenate(vals[k], axis=0) for k in BANDS}
+    refl = {k: reflectance(v[k]) for k in BANDS[:3]}
     if oli:  # harmonise to ETM+ before computing EVI
-        refl = {k: harmonise_oli(v, k) for k, v in refl.items()}
-    return pd.DatetimeIndex(ds.time.values), evi(refl["blue"], refl["red"], refl["nir08"],
-                                                 ds["qa_pixel"].values)
+        refl = {k: harmonise_oli(x, k) for k, x in refl.items()}
+    return pd.DatetimeIndex(times), evi(refl["blue"], refl["red"], refl["nir08"], v["qa_pixel"])
 
 
-def load_evi(items, geobox, workers: int = 8):
+def load_evi(items, geobox, workers: int = 8, sign=True, stats=None):
     """EVI cube for a geobox: returns (times DatetimeIndex, evi (T, ny, nx) float32).
 
     TM/ETM+ and OLI are loaded separately (so same-day Landsat 7 + 8 scenes are
-    not fused before harmonisation) and then interleaved by date.
+    not fused before harmonisation) and then interleaved by date. Items are
+    loaded in date chunks, each re-signed with a fresh SAS token; read failures
+    are counted into `stats` (dict) when given.
     """
     parts = []
     for plats, oli in ((TM_ETM, False), (OLI, True)):
         sub = [i for i in items if i.properties.get("platform") in plats]
-        r = _load_group(sub, geobox, oli, workers)
+        r = _load_group(sub, geobox, oli, workers, sign=sign, stats=stats)
         if r is not None:
             parts.append(r)
     if not parts:
