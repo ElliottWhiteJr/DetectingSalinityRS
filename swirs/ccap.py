@@ -24,7 +24,7 @@ EFO, ESS, EEM = 16, 17, 18  # estuarine forested (mangrove), scrub-shrub, emerge
 SHORE, BARE, WATER = 19, 20, 21
 DEVELOPED = (2, 3, 4, 5)
 
-# Change label (1996 PFO pixel -> later class)
+# Change label (1996 PFO pixel -> class at the end point, 2021 by default)
 LABELS = {
     0: "persistent_pfo",
     1: "to_scrub_shrub",  # often the ghost-forest / transitional stage

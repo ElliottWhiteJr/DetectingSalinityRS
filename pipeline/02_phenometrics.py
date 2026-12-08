@@ -5,7 +5,7 @@ array with --task-index / --n-tasks. Finished tiles are skipped on re-run.
 
 Example (one machine):
   python3 pipeline/02_phenometrics.py --tiles runs/v1/tiles.csv \
-      --ccap data/ccap/*_1996_*.tif --ccap-later data/ccap/*_2016_*.tif --out runs/v1
+      --ccap data/ccap/*_1996_*.tif --ccap-later data/ccap/conus_2021_*.tif --out runs/v1
 
 Example (SLURM array of 200 tasks):
   #SBATCH --array=0-199
@@ -34,7 +34,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tiles", required=True)
     ap.add_argument("--ccap", nargs="+", required=True, help="baseline C-CAP raster(s)")
-    ap.add_argument("--ccap-later", nargs="+", help="later C-CAP raster(s) for change labels")
+    ap.add_argument("--ccap-later", nargs="+", help="end-point C-CAP raster(s) for change labels (2021)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--epochs", help="e.g. 1986-1995,1996-2005 (default: 4 decades 1986-2025)")
     ap.add_argument("--task-index", type=int, default=0)

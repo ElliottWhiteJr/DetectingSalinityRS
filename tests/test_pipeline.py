@@ -60,6 +60,14 @@ def test_oli_harmonisation_and_qa():
     assert np.isfinite(e[0]) and np.isnan(e[1]) and np.isnan(e[2])
 
 
+def test_tile_geobox_matches_grid():
+    t = Tile.containing(1_000_000.0, 700_000.0)
+    gb = t.geobox()
+    assert tuple(gb.shape) == (256, 256)
+    assert gb.affine.c == t.bounds[0] and gb.affine.f == t.bounds[3]
+    assert (t.bounds[0] - 15) % 30 == 0  # C-CAP / ARD pixel edges
+
+
 def test_change_label():
     c0 = np.array([13, 13, 13, 13, 13, 2])
     c1 = np.array([13, 14, 18, 21, 5, 13])

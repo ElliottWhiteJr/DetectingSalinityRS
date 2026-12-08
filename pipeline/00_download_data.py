@@ -1,7 +1,8 @@
 """Step 0: download the public inputs into data/ (resumable; re-runs skip finished files).
 
   C-CAP land cover (NOAA OCM)   CONUS 30 m rasters for the requested years
-                                coast.noaa.gov/htdata/raster1/landcover/bulkdownload/30m_lc/
+                                (default 1996 baseline, 2021 end point), from
+                                NOAA's C-CAP bulk-download container on Azure
   WBD HUC8 (USGS)               HU2 GeoPackages for the Gulf/Atlantic regions,
                                 reduced to one HUC8 layer: data/wbd_hu8.gpkg
   Coastline (Census TIGER)      Atlantic + Gulf shoreline: data/coastline_gulf_atlantic.gpkg
@@ -13,7 +14,7 @@ Not downloaded (streamed on demand by later steps):
 
 Example:
   python3 pipeline/00_download_data.py --out data
-  python3 pipeline/00_download_data.py --out data --only ccap --ccap-years 1996 2010 2016
+  python3 pipeline/00_download_data.py --out data --only ccap --ccap-years 1996 2010 2016 2021
 """
 import argparse
 import json
@@ -25,7 +26,8 @@ from pathlib import Path
 
 import requests
 
-CCAP_URL = "https://coast.noaa.gov/htdata/raster1/landcover/bulkdownload/30m_lc/"
+CCAP_URL = ("https://coastalimagery.blob.core.windows.net/ccap-landcover/CCAP_bulk_download/"
+            "Regional_30meter_Land_Cover/")
 CCAP_FILES = {  # file names as published (date stamps differ by year)
     1975: "conus_1975_ccap_landcover_20200311.tif",
     1985: "conus_1985_ccap_landcover_20200311.tif",
@@ -35,6 +37,7 @@ CCAP_FILES = {  # file names as published (date stamps differ by year)
     2006: "conus_2006_ccap_landcover_20200311.tif",
     2010: "conus_2010_ccap_landcover_20200311.tif",
     2016: "conus_2016_ccap_landcover_20200311.tif",
+    2021: "conus_2021_ccap_landcover_20241217.tif",
 }
 WBD_URL = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/WBD/HU2/GPKG/WBD_{hu2}_HU2_GPKG.zip"
 # 01 New England, 02 Mid-Atlantic, 03 South Atlantic-Gulf, 08 Lower Mississippi, 12 Texas-Gulf
@@ -152,7 +155,7 @@ def main():
     ap.add_argument("--out", default="data")
     ap.add_argument("--only", nargs="+", choices=["ccap", "wbd", "coastline", "slr"],
                     help="subset of datasets (default: all)")
-    ap.add_argument("--ccap-years", nargs="+", type=int, default=[1996, 2016])
+    ap.add_argument("--ccap-years", nargs="+", type=int, default=[1996, 2021])
     ap.add_argument("--wbd-regions", nargs="+", default=WBD_REGIONS)
     ap.add_argument("--keep-zips", action="store_true")
     a = ap.parse_args()

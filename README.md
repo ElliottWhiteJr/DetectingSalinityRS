@@ -15,7 +15,7 @@ Computer STAC catalog (free, no account) and processed with NumPy.
 | MODIS MOD09GA, 500 m, 2000–2018 | Landsat 5/7/8/9 C2 L2, 30 m, 1986–2025 (OLI harmonised to ETM+, Roy et al. 2016) |
 | fixed Apr–Jun / Dec–Feb seasons | per-pixel harmonic fit, so seasonal metrics are latitude-invariant |
 | binary SWI-impacted vs control | continuous exposure gradient (elevation, distance to coast, …) calibrated with well salinity |
-| Mann-Kendall / Sen on 18 yr | four decadal epochs (1986–95, 96–05, 06–15, 16–25) + C-CAP 1996→2016 change labels |
+| Mann-Kendall / Sen on 18 yr | four decadal epochs (1986–95, 96–05, 06–15, 16–25) + C-CAP 1996→2021 change labels |
 
 Hypothesis → metric (one GeoTIFF band each, per epoch):
 
@@ -50,7 +50,7 @@ tests/                        synthetic-data tests, incl. an end-to-end run
 
 | Dataset | Source | How |
 |---|---|---|
-| C-CAP land cover 1996, 2016 (30 m, CONUS, EPSG:5070) | NOAA OCM bulk download | `00_download_data.py` → `data/ccap/` (422 MB each) |
+| C-CAP land cover 1996 baseline, 2021 end point (30 m, CONUS, EPSG:5070, COG) | NOAA OCM C-CAP bulk download (Azure) | `00_download_data.py` → `data/ccap/` (~650 MB each) |
 | WBD HUC8, regions 01 02 03 08 12 | USGS National Map (S3) | `00_download_data.py` → `data/wbd_hu8.gpkg` |
 | Atlantic + Gulf coastline | Census TIGER 2023 | `00_download_data.py` → `data/coastline_gulf_atlantic.gpkg` |
 | Sea-level trends per tide gauge | NOAA CO-OPS API | `00_download_data.py` → `data/noaa_slr_trends.csv` |
@@ -80,7 +80,7 @@ With the defaults (HUC8 regions above, tile centre ≤ 60 km from the coast,
 forested wetland, 12 of them with wells (~1.5 min).
 
 ```bash
-python3 pipeline/02_phenometrics.py --tiles runs/v1/tiles.csv --ccap data/ccap/conus_1996_ccap_landcover_20200311.tif --ccap-later data/ccap/conus_2016_ccap_landcover_20200311.tif --out runs/v1 --limit 5
+python3 pipeline/02_phenometrics.py --tiles runs/v1/tiles.csv --ccap data/ccap/conus_1996_ccap_landcover_20200311.tif --ccap-later data/ccap/conus_2021_ccap_landcover_20241217.tif --out runs/v1 --limit 5
 ```
 
 (drop `--limit` for the full run; split across a cluster with

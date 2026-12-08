@@ -45,9 +45,12 @@ class Tile:
         return int((y1 - y) // RES), int((x - x0) // RES)
 
     def geobox(self):
+        """Exact 256 x 256 odc-geo GeoBox (from_bbox would snap to a 257-px box)."""
+        from affine import Affine
         from odc.geo.geobox import GeoBox
 
-        return GeoBox.from_bbox(self.bounds, crs=CRS, resolution=RES)
+        x0, _, _, y1 = self.bounds
+        return GeoBox((TILE_PX, TILE_PX), Affine(RES, 0, x0, 0, -RES, y1), CRS)
 
 
 def snap_bounds(bounds):

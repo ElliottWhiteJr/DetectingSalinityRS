@@ -47,7 +47,7 @@ def process_tile(tile: Tile, out_dir, ccap0, ccap1=None, all_pixels=False, epoch
                  search_fn=None, load_fn=None, min_obs=20, workers=8, overwrite=False):
     """Compute phenometrics for one tile.
 
-    ccap0 / ccap1: swirs.ccap.GridReader for the baseline (1996) and later C-CAP.
+    ccap0 / ccap1: swirs.ccap.GridReader for the baseline (1996) and end-point (2021) C-CAP.
     all_pixels: compute every pixel, not just CFS (used for tiles with wells).
     search_fn(bbox_lonlat, start, end) -> items; load_fn(items, geobox) -> (times, evi).
     Returns a dict of what was done.
