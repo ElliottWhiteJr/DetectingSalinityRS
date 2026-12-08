@@ -12,7 +12,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 opt <- list(env = "runs/v1/env", out = "runs/v1/stats/manuscript/fig8_env_trends.png",
             last_year = 2025, buffer = 100)
-for (i in seq(1, length(args), by = 2)) opt[[sub("^--", "", args[i])]] <- args[i + 1]
+for (i in seq_len(length(args) %/% 2) * 2 - 1) opt[[sub("^--", "", args[i])]] <- args[i + 1]
 opt$last_year <- as.numeric(opt$last_year); opt$buffer <- as.numeric(opt$buffer)
 
 REGION <- function(h) ifelse(substr(h, 1, 4) %in% c("0311", "0312"), "Big Bend & Suwannee, FL",
