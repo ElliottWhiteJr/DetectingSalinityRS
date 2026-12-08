@@ -9,7 +9,7 @@
 Example:
   python3 pipeline/03_extract.py --run runs/v1 \
       --wells wells/out/wells.geojson --wells-summary wells/out/wells_summary.csv \
-      --dem data/dem/*.tif --shoreline data/shoreline.gpkg --huc8 data/WBD_HU8.gpkg
+      --dem 3dep --shoreline data/coastline_gulf_atlantic.gpkg --huc8 data/wbd_hu8.gpkg
 """
 import argparse
 import sys
@@ -20,7 +20,7 @@ import pandas as pd
 import rasterio
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from swirs.ccap import LABELS, GridReader  # noqa: E402
+from swirs.ccap import LABELS  # noqa: E402
 from swirs.grid import CRS, RES, Tile  # noqa: E402
 from swirs.metrics import METRICS  # noqa: E402
 from swirs.tile import EPOCHS, tile_paths  # noqa: E402
@@ -92,6 +92,47 @@ def sample_tiles(run, tiles_csv, n_per_tile, seed=0):
     return df
 
 
+DEM_3DEP = ("/vsicurl/https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/"
+            "USGS_Seamless_DEM_13.vrt")  # 1/3 arc-second (~10 m), NAVD88 metres
+
+
+def sample_rasters(paths, x, y, groups):
+    """Sample raster(s) (any CRS, local or /vsicurl/) at EPSG:5070 points.
+
+    Reads one window per group (tile) per raster, so remote rasters are
+    fetched in a few range requests per tile. "3dep" = USGS seamless DEM.
+    First valid value across `paths` wins.
+    """
+    from rasterio.transform import rowcol
+    from rasterio.warp import transform as warp_pts
+    from rasterio.windows import Window
+
+    paths = [DEM_3DEP if p == "3dep" else p for p in paths]
+    out = np.full(len(x), np.nan, "float64")
+    for p in paths:
+        with rasterio.open(p) as src:
+            nod = src.nodata
+            for _, idx in pd.Series(range(len(x))).groupby(np.asarray(groups)).indices.items():
+                todo = idx[np.isnan(out[idx])]
+                if len(todo) == 0:
+                    continue
+                xs, ys = warp_pts(CRS, src.crs, x[todo].tolist(), y[todo].tolist())
+                r, c = rowcol(src.transform, xs, ys)
+                r, c = np.asarray(r), np.asarray(c)
+                inside = (r >= 0) & (c >= 0) & (r < src.height) & (c < src.width)
+                if not inside.any():
+                    continue
+                r0, c0 = r[inside].min(), c[inside].min()
+                win = Window(c0, r0, c[inside].max() - c0 + 1, r[inside].max() - r0 + 1)
+                a = src.read(1, window=win).astype("float64")
+                v = np.full(len(todo), np.nan)
+                v[inside] = a[r[inside] - r0, c[inside] - c0]
+                if nod is not None:
+                    v[v == nod] = np.nan
+                out[todo] = v
+    return out
+
+
 def add_covariates(df, dem=None, shoreline=None, huc8=None):
     import geopandas as gpd
 
@@ -99,14 +140,7 @@ def add_covariates(df, dem=None, shoreline=None, huc8=None):
     ll = g.to_crs("EPSG:4326").geometry
     g["lon"], g["lat"] = ll.x, ll.y
     if dem:
-        with GridReader(dem, dtype="float32") as rd:
-            vals = np.full(len(g), np.nan, "float32")
-            for tid, idx in g.groupby("tile_id").indices.items():
-                t = Tile.from_id(tid)
-                a = rd.read(t, fill=np.nan)
-                ij = [t.pixel(x, y) for x, y in zip(g.x.values[idx], g.y.values[idx])]
-                vals[idx] = [a[i, j] for i, j in ij]
-            g["elev_m"] = vals
+        g["elev_m"] = sample_rasters(dem, g.x.values, g.y.values, g.tile_id.values)
     if shoreline:
         sh = gpd.read_file(shoreline).to_crs(CRS)[["geometry"]]
         g = gpd.sjoin_nearest(g, sh, how="left", distance_col="dist_coast_m").drop(
@@ -126,9 +160,10 @@ def main():
     ap.add_argument("--wells")
     ap.add_argument("--wells-summary")
     ap.add_argument("--n-per-tile", type=int, default=500)
-    ap.add_argument("--dem", nargs="+", help="DEM raster(s), metres (e.g. 3DEP / CoNED)")
-    ap.add_argument("--shoreline", help="shoreline lines (e.g. NOAA CUSP)")
-    ap.add_argument("--huc8", help="WBD HUC8 polygons")
+    ap.add_argument("--dem", nargs="+",
+                    help='DEM raster(s) in metres, any CRS; "3dep" streams the USGS 1/3" seamless DEM')
+    ap.add_argument("--shoreline", help="coastline lines (data/coastline_gulf_atlantic.gpkg)")
+    ap.add_argument("--huc8", help="HUC8 polygons (data/wbd_hu8.gpkg)")
     a = ap.parse_args()
     run = Path(a.run)
 

@@ -46,13 +46,16 @@ pipeline/03_extract.py        wells_phenometrics.csv + cfs_samples.parquet (+ co
 tests/                        synthetic-data tests, incl. an end-to-end run
 ```
 
-## Inputs you download once (into `data/`, not tracked)
+## Data sources (all public, fetched by API)
 
-- **C-CAP regional land cover**, 1996 and 2016 (NOAA Digital Coast), every
-  Gulf/Atlantic region. Class 13 = palustrine forested wetland.
-- **DEM** (optional covariate): 3DEP / CoNED topobathy, any CRS.
-- **Shoreline** (optional): e.g. NOAA CUSP lines.
-- **WBD HUC8** polygons (optional): river-basin grouping / random effects.
+| Dataset | Source | How |
+|---|---|---|
+| C-CAP land cover 1996, 2016 (30 m, CONUS, EPSG:5070) | NOAA OCM bulk download | `00_download_data.py` → `data/ccap/` (422 MB each) |
+| WBD HUC8, regions 01 02 03 08 12 | USGS National Map (S3) | `00_download_data.py` → `data/wbd_hu8.gpkg` |
+| Atlantic + Gulf coastline | Census TIGER 2023 | `00_download_data.py` → `data/coastline_gulf_atlantic.gpkg` |
+| Sea-level trends per tide gauge | NOAA CO-OPS API | `00_download_data.py` → `data/noaa_slr_trends.csv` |
+| Landsat 5/7/8/9 C2 L2 | Microsoft Planetary Computer STAC | streamed per tile in step 02 |
+| 3DEP 1/3″ DEM (lidar bare earth, NAVD88 m) | USGS seamless VRT on S3 | streamed per tile in step 03 (`--dem 3dep`) |
 
 ## Running
 
@@ -61,15 +64,23 @@ pip install -r requirements.txt
 ```
 
 ```bash
+python3 pipeline/00_download_data.py --out data
+```
+
+```bash
 python3 wells/00_well_qc_summary.py data/All_Sites_Salinity_15_Minute.csv data/All_Sites_Water_Level_15_Minute.csv data/Gulf_of_Mexico_Groundwater_Wells.kmz
 ```
 
 ```bash
-python3 pipeline/01_build_tiles.py --ccap data/ccap/*1996*.tif --wells wells/out/wells.geojson --out runs/v1
+python3 pipeline/01_build_tiles.py --ccap data/ccap/conus_1996_ccap_landcover_20200311.tif --huc8 data/wbd_hu8.gpkg --coastline data/coastline_gulf_atlantic.gpkg --wells wells/out/wells.geojson --out runs/v1
 ```
 
+With the defaults (HUC8 regions above, tile centre ≤ 60 km from the coast,
+≥ 10 CFS pixels) this gives 6,980 tiles holding 64,499 km² of 1996 palustrine
+forested wetland, 12 of them with wells (~1.5 min).
+
 ```bash
-python3 pipeline/02_phenometrics.py --tiles runs/v1/tiles.csv --ccap data/ccap/*1996*.tif --ccap-later data/ccap/*2016*.tif --out runs/v1 --limit 5
+python3 pipeline/02_phenometrics.py --tiles runs/v1/tiles.csv --ccap data/ccap/conus_1996_ccap_landcover_20200311.tif --ccap-later data/ccap/conus_2016_ccap_landcover_20200311.tif --out runs/v1 --limit 5
 ```
 
 (drop `--limit` for the full run; split across a cluster with
@@ -77,16 +88,28 @@ python3 pipeline/02_phenometrics.py --tiles runs/v1/tiles.csv --ccap data/ccap/*
 failures are logged in `runs/v1/logs/` and retried on the next run)
 
 ```bash
-python3 pipeline/03_extract.py --run runs/v1 --wells wells/out/wells.geojson --wells-summary wells/out/wells_summary.csv --dem data/dem/*.tif --shoreline data/shoreline.gpkg --huc8 data/WBD_HU8.gpkg
+python3 pipeline/03_extract.py --run runs/v1 --wells wells/out/wells.geojson --wells-summary wells/out/wells_summary.csv --dem 3dep --shoreline data/coastline_gulf_atlantic.gpkg --huc8 data/wbd_hu8.gpkg
 ```
 
 ```bash
 python3 -m pytest -q tests
 ```
 
-A good first real run is the handful of tiles containing wells
-(`has_well == True` in `tiles.csv`): the results can be checked directly
-against the 2021 MODIS findings and the well salinity.
+A good first real run is the tiles containing wells (`has_well == True` in
+`tiles.csv`): results can be checked against the 2021 MODIS findings and the
+well salinity.
+
+## Notes from the first run on real inputs
+
+- At 30 m, C-CAP 1996 already maps the saltiest Suwannee wells (T1W1, T1W2)
+  as estuarine emergent marsh and T2W1 as palustrine emergent, so a strict
+  1996-PFO mask misses open-canopy, already-degraded swamp. Tiles with wells
+  are processed for every pixel; consider also keeping scrub-shrub (14) or
+  pixels adjacent to PFO.
+- 3DEP lidar puts the wells at 0.1–2.5 m NAVD88, versus the 6–25 m from SRTM
+  in the 2021 paper (SRTM reads near canopy top in forest).
+- The 60 km coastal window includes New England red-maple swamps (ME, MA,
+  CT); restrict `--huc8` regions if they are out of scope.
 
 ## Well-data QC rules
 

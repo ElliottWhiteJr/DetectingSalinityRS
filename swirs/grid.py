@@ -1,8 +1,9 @@
 """Fixed processing grid: 256 x 256 px tiles of 30 m on CONUS Albers (EPSG:5070).
 
-Tile (row, col) covers x in [col*TILE_M, (col+1)*TILE_M) and
-y in [row*TILE_M, (row+1)*TILE_M). Every tile is pixel-aligned with every
-other, so outputs can be mosaicked without resampling.
+Tile (row, col) covers x in [OFFSET + col*TILE_M, OFFSET + (col+1)*TILE_M)
+(same for y with row). OFFSET = 15 m puts pixel edges on the NOAA C-CAP and
+Landsat ARD grids (edges at 15 m mod 30 m), so C-CAP is read without
+resampling. Every tile is pixel-aligned with every other.
 """
 import math
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ CRS = "EPSG:5070"
 RES = 30.0
 TILE_PX = 256
 TILE_M = RES * TILE_PX  # 7680 m
+OFFSET = 15.0  # grid origin (m) in x and y
 
 
 @dataclass(frozen=True)
@@ -25,7 +27,7 @@ class Tile:
     @property
     def bounds(self):
         """(xmin, ymin, xmax, ymax) in EPSG:5070 metres."""
-        x0, y0 = self.col * TILE_M, self.row * TILE_M
+        x0, y0 = OFFSET + self.col * TILE_M, OFFSET + self.row * TILE_M
         return (x0, y0, x0 + TILE_M, y0 + TILE_M)
 
     @classmethod
@@ -35,7 +37,7 @@ class Tile:
 
     @classmethod
     def containing(cls, x: float, y: float) -> "Tile":
-        return cls(math.floor(y / TILE_M), math.floor(x / TILE_M))
+        return cls(math.floor((y - OFFSET) / TILE_M), math.floor((x - OFFSET) / TILE_M))
 
     def pixel(self, x: float, y: float):
         """(i_row, j_col) of the pixel holding (x, y) inside this tile."""
@@ -51,9 +53,10 @@ class Tile:
 def snap_bounds(bounds):
     """Expand (xmin, ymin, xmax, ymax) outwards to whole tiles."""
     xmin, ymin, xmax, ymax = bounds
-    return (
-        math.floor(xmin / TILE_M) * TILE_M,
-        math.floor(ymin / TILE_M) * TILE_M,
-        math.ceil(xmax / TILE_M) * TILE_M,
-        math.ceil(ymax / TILE_M) * TILE_M,
-    )
+    def lo(v):
+        return OFFSET + math.floor((v - OFFSET) / TILE_M) * TILE_M
+
+    def hi(v):
+        return OFFSET + math.ceil((v - OFFSET) / TILE_M) * TILE_M
+
+    return lo(xmin), lo(ymin), hi(xmax), hi(ymax)

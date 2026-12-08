@@ -150,3 +150,27 @@ def test_end_to_end(tmp_path):
     g = s.groupby("ccap_label_name")["gs_ds_2006_2015"].median()
     assert g["to_marsh"] < g["persistent_pfo"]
     assert {"lon", "lat", "x", "y"} <= set(s.columns)
+
+
+def test_sample_rasters_other_crs(tmp_path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("ex", ROOT / "pipeline/03_extract.py")
+    ex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ex)
+    # geographic DEM whose value = 100 * longitude offset from -84
+    lon0, lat1, res = -84.0, 30.5, 0.001
+    n = 1000
+    vals = np.tile((np.arange(n) + 0.5) * res * 100, (n, 1)).astype("float32")
+    with rasterio.open(tmp_path / "dem.tif", "w", driver="GTiff", width=n, height=n, count=1,
+                       dtype="float32", crs="EPSG:4269", transform=from_origin(lon0, lat1, res, res),
+                       nodata=-9999) as d:
+        d.write(vals, 1)
+    from pyproj import Transformer
+
+    lons, lats = np.array([-83.9, -83.5, -83.2, -90.0]), np.array([30.2, 30.1, 29.8, 30.0])
+    x, y = Transformer.from_crs("EPSG:4269", "EPSG:5070", always_xy=True).transform(lons, lats)
+    groups = [Tile.containing(a, b).id for a, b in zip(x, y)]
+    e = ex.sample_rasters([str(tmp_path / "dem.tif")], np.asarray(x), np.asarray(y), groups)
+    assert np.allclose(e[:3], (lons[:3] - lon0) * 100, atol=0.11)
+    assert np.isnan(e[3])  # outside the raster

@@ -15,7 +15,7 @@ from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform_bounds
 from rasterio.windows import from_bounds
 
-from .grid import CRS, RES, Tile, snap_bounds
+from .grid import CRS, OFFSET, RES, Tile, snap_bounds
 
 # C-CAP classes
 PFO = 13  # Palustrine Forested Wetland  -> CFS
@@ -115,7 +115,7 @@ class GridReader:
         for v in self.vrts:
             x0, y1 = v.transform.c, v.transform.f
             ncol, nrow = v.width * RES / TILE_M, v.height * RES / TILE_M
-            c0, r1 = int(round(x0 / TILE_M)), int(round(y1 / TILE_M))
+            c0, r1 = int(round((x0 - OFFSET) / TILE_M)), int(round((y1 - OFFSET) / TILE_M))
             for r in range(r1 - int(nrow), r1):
                 for c in range(c0, c0 + int(ncol)):
                     if (r, c) not in seen:

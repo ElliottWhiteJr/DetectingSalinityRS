@@ -1,12 +1,15 @@
 """Step 1: list the grid tiles to process.
 
-Scans the baseline C-CAP raster(s) tile by tile and keeps every tile with at
-least --min-cfs palustrine forested wetland pixels, plus every tile that holds
-a groundwater well (flagged so all its pixels are processed, not just CFS).
+Candidate tiles are those inside the Gulf/Atlantic HUC8s (--huc8) whose
+centre lies within --max-dist-km of the Gulf/Atlantic coastline. Each
+candidate is read from the baseline C-CAP raster(s) and kept if it has at
+least --min-cfs palustrine forested wetland pixels. Tiles holding a
+groundwater well are always kept (flagged so all their pixels are processed).
 
 Example:
   python3 pipeline/01_build_tiles.py \
-      --ccap data/ccap/*_1996_ccap_land_cover.tif \
+      --ccap data/ccap/conus_1996_ccap_landcover_20200311.tif \
+      --huc8 data/wbd_hu8.gpkg --coastline data/coastline_gulf_atlantic.gpkg \
       --wells wells/out/wells.geojson --out runs/v1
 """
 import argparse
@@ -27,10 +30,38 @@ def well_tiles(path):
     return {Tile.containing(p.x, p.y).id for p in w.geometry}
 
 
+def candidate_filter(tiles, huc8=None, coastline=None, max_dist_km=60.0):
+    """Keep tiles whose centre is in a HUC8 and within max_dist_km of the coast."""
+    import geopandas as gpd
+
+    if not (huc8 or coastline):
+        return tiles
+    cx = [(t.bounds[0] + t.bounds[2]) / 2 for t in tiles]
+    cy = [(t.bounds[1] + t.bounds[3]) / 2 for t in tiles]
+    pts = gpd.GeoDataFrame({"i": range(len(tiles))}, geometry=gpd.points_from_xy(cx, cy),
+                           crs="EPSG:5070")
+    keep = pts
+    if huc8:
+        h = gpd.read_file(huc8).to_crs("EPSG:5070")[["geometry"]]
+        # buffer by a half tile so swamps at basin edges are not dropped
+        h["geometry"] = h.buffer(3900)
+        keep = gpd.sjoin(keep, h, predicate="within", how="inner").drop(columns="index_right")
+        keep = keep[~keep.index.duplicated()]
+    if coastline:
+        c = gpd.read_file(coastline).to_crs("EPSG:5070")[["geometry"]]
+        keep = gpd.sjoin_nearest(keep, c, max_distance=max_dist_km * 1000, how="inner")
+        keep = keep[~keep.index.duplicated()]
+    return [tiles[i] for i in sorted(keep["i"])]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ccap", nargs="+", required=True, help="baseline (e.g. 1996) C-CAP raster(s)")
     ap.add_argument("--wells", help="wells GeoJSON from wells/00_well_qc_summary.py")
+    ap.add_argument("--huc8", help="HUC8 polygons limiting the study area (data/wbd_hu8.gpkg)")
+    ap.add_argument("--coastline", help="coastline lines (data/coastline_gulf_atlantic.gpkg)")
+    ap.add_argument("--max-dist-km", type=float, default=60.0,
+                    help="max straight-line distance of tile centre to coast (default 60)")
     ap.add_argument("--min-cfs", type=int, default=10, help="minimum CFS pixels per tile")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -38,7 +69,13 @@ def main():
     wt = well_tiles(a.wells) if a.wells else set()
     rows = []
     with GridReader(a.ccap) as rd:
-        for i, t in enumerate(rd.iter_tiles()):
+        cand = list(rd.iter_tiles())
+        n_all = len(cand)
+        cand = candidate_filter(cand, a.huc8, a.coastline, a.max_dist_km)
+        cand_ids = {t.id for t in cand}
+        cand += [Tile.from_id(w) for w in sorted(wt - cand_ids)]
+        print(f"{n_all} tiles cover the raster; {len(cand)} candidates after area filters", flush=True)
+        for i, t in enumerate(cand):
             n = int((rd.read(t) == PFO).sum())
             if n >= a.min_cfs or t.id in wt:
                 x0, y0, x1, y1 = t.bounds
