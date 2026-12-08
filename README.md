@@ -104,6 +104,18 @@ python3 pipeline/03_extract.py --run runs/v1 --wells wells/out/wells.geojson --w
 Rscript stats/04_river_controls.R --run runs/v1
 ```
 
+```bash
+Rscript stats/05_manuscript_summary.R --run runs/v1
+```
+
+Step 5 (stats) repeats the 2021 analysis for the well regions (Suwannee, Big
+Bend, SE Louisiana, Neches), with upstream = the region's control pixels and
+downstream = its exposed pixels. Figures and tables follow the manuscript's
+style (`runs/v1/stats/manuscript/`): `table3_regions.md` (True/False per
+region, Support %, All Correct %, Best Supported %), `table_basins.md` (support
+across every control unit), and `fig4_regional_kde.png`,
+`fig5_epoch_series.png`, `fig6_pooled.png` and `fig7_region_kde.png`.
+
 Step 4 (R: dplyr, tidyr, mgcv, ggplot2; arrow optional) assigns controls per
 river basin instead of hand-picked pairs:
 

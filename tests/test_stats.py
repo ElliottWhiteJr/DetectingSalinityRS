@@ -114,3 +114,40 @@ def test_river_controls_channel_mode(tmp_path):
     sup = pd.read_csv(tmp_path / "stats/hypothesis_support_summary.csv").set_index("hypothesis")
     for h in ("H1A", "H3A", "H3C"):
         assert sup.loc[h, "pct_supported"] >= 75, (h, sup.loc[h].to_dict())
+
+
+@pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript not installed")
+def test_manuscript_summary(tmp_path):
+    """05_manuscript_summary.R: Table 3 analogue + figures on synthetic samples (channel mode)."""
+    s = synth_samples(seed=5)
+    rng = np.random.default_rng(9)
+    s["river_id"] = (s.huc8.astype(int) * 10).astype(str)
+    s["river_name"] = "river " + s.huc8
+    s["channel_km"] = (s.elev_m * 12 + rng.normal(0, 2, len(s))).clip(0.2, None)
+    s["snap_m"] = 100.0
+    s.to_csv(tmp_path / "cfs_samples.csv.gz", index=False)
+    regions = {"03010101": "Florida/Suwannee River", "03020101": "Florida/Big Bend",
+               "12010101": "Louisiana", "12020101": "Texas"}
+    w = []
+    for h, reg in regions.items():
+        x = s[s.huc8 == h].sort_values("elev_m").iloc[[3, 10]].copy()
+        x["well"], x["region"], x["sal_median"] = [f"{h}a", f"{h}b"], reg, [6.0, 3.0]
+        w.append(x)
+    pd.concat(w).to_csv(tmp_path / "wells_phenometrics.csv", index=False)
+    r = subprocess.run(["Rscript", ROOT / "stats/04_river_controls.R", "--run", tmp_path, "--min-n", "10"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-3000:]
+    r = subprocess.run(["Rscript", ROOT / "stats/05_manuscript_summary.R", "--run", tmp_path],
+                       capture_output=True, text=True)
+    print(r.stdout[-3000:], r.stderr[-3000:])
+    assert r.returncode == 0
+    out = tmp_path / "stats/manuscript"
+    t3 = pd.read_csv(out / "table3_regions.csv")
+    assert list(t3.columns[1:5]) == ["Suwannee", "Big Bend", "SE Louisiana", "Neches"]
+    body = t3.set_index("Hypothesis")
+    for h in ("H1A", "H3A", "H3C"):
+        row = body.loc[[i for i in body.index if i.startswith(h)][0]]
+        assert (row.iloc[:4] == "True").all(), (h, row.to_dict())
+    for f in ("fig4_regional_kde.png", "fig5_epoch_series.png", "fig6_pooled.png", "fig7_region_kde.png",
+              "table3_regions.md", "table_basins.csv"):
+        assert (out / f).exists(), f
