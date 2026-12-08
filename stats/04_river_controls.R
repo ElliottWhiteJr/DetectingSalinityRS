@@ -282,7 +282,7 @@ write.csv(tests, file.path(opt$out, "hypothesis_tests_by_basin.csv"), row.names 
 
 # pixel x epoch table with group membership, for regional summaries / figures (05)
 px_out <- long_all %>%
-  select(any_of(c("pid", "tile_id", "huc8", "huc6", "basin1", "river_name", "ctrl_unit",
+  select(any_of(c("pid", "tile_id", "x", "y", "huc8", "huc6", "basin1", "river_name", "ctrl_unit",
                   "ctrl_scale", "group", "ctrl1", "ctrl6", "elev_m", "dmet", "ccap_label",
                   "epoch", "p50", "p10", "p90", "gs", "ds", "gs_ds", "amp", "mean",
                   "peak_doy", "slope", "nobs")))
