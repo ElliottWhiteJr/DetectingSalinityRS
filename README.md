@@ -184,8 +184,9 @@ well salinity.
   (T1W1, T1W2) have almost no seasonal amplitude (0.01, against 0.07–0.15 at
   the fresher wells), as the 2021 paper reported.
 - Step 5 temporal trends (1980–2026; MK p < 0.05; Sen slope per year):
-  - Oct–Mar (dormant-season) rainfall fell 3.5–4.2 mm yr⁻¹ in every Big Bend
-    HUC8 and in coastal Louisiana. Annual totals and PDSI show no significant
+  - Oct–Mar (dormant-season) rainfall fell 3.5–4.2 mm yr⁻¹ in 4 of 5 Big Bend
+    HUC8s (Econfina–Steinhatchee p = 0.06) and in coastal Louisiana. Annual
+    totals and PDSI show no significant
     trend.
   - Gage height rose at 16 of 47 USGS gages and fell at 1.
   - Specific conductance rose at 2 of 18 sites and fell at 2; salinity showed
