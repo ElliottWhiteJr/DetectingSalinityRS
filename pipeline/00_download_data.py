@@ -175,7 +175,7 @@ def hu4s_from_tiles(tiles_csv, wbd_hu8):
     return sorted(j["huc8"].str[:4].unique())
 
 
-def get_nhdplus(out: Path, hu4s, keep_zips=False):
+def get_nhdplus(out: Path, hu4s, keep_zips=False, force=False):
     import re
 
     import geopandas as gpd
@@ -192,7 +192,7 @@ def get_nhdplus(out: Path, hu4s, keep_zips=False):
     for hu4 in hu4s:
         f_net, f_all, f_h12 = (d / f"flowlines_{hu4}.gpkg", d / f"allflow_{hu4}.gpkg",
                                d / f"wbdhu12_{hu4}.gpkg")
-        if f_net.exists() and f_all.exists() and f_h12.exists():
+        if f_net.exists() and f_all.exists() and f_h12.exists() and not force:
             print(f"  ok (exists) {hu4}")
             continue
         lst = requests.get(NHD_BUCKET, params={"list-type": "2", "prefix": NHD_PREFIX.format(hu4=hu4)},
@@ -247,6 +247,8 @@ def main():
     ap.add_argument("--wbd-regions", nargs="+", default=WBD_REGIONS)
     ap.add_argument("--keep-zips", action="store_true")
     ap.add_argument("--nhd-hu4", nargs="+", help="HU4 codes for NHDPlus HR (e.g. 0311 0809)")
+    ap.add_argument("--nhd-force", action="store_true",
+                    help="rebuild NHDPlus products even if present (after a change to swirs/nhd.py)")
     ap.add_argument("--tiles", help="tiles.csv from step 01: NHDPlus HU4s are derived from it")
     a = ap.parse_args()
     out = Path(a.out)
@@ -266,7 +268,7 @@ def main():
                      ("coastline", lambda: get_coastline(out, keep_zips=a.keep_zips)),
                      ("slr", lambda: get_slr(out)),
                      ("climate", lambda: get_climate(out)),
-                     ("nhdplus", lambda: get_nhdplus(out, nhd_hu4s(), a.keep_zips))]:
+                     ("nhdplus", lambda: get_nhdplus(out, nhd_hu4s(), a.keep_zips, a.nhd_force))]:
         if name in want:
             try:
                 fn()

@@ -203,3 +203,35 @@ def test_channel_distance_along_flowline():
     assert np.allclose(cd.snap_m.values[:2], [300, 100])
     assert np.isnan(cd.channel_km.values[2])  # too far from any flowline
     assert cd.river_name.iloc[0] == "Test River"
+
+
+def test_merge_distributaries_rules(tmp_path):
+    """Passes join their river; diversion-fed basins and canal-linked creeks stay separate."""
+    import pyogrio
+
+    from swirs import nhd
+
+    # terminal systems: (id, outlet DA, local catchment km2)
+    sys_ = {1: ("Main River", 1e6, 1000.0), 2: ("Main Pass", 1e6, 10.0),
+            3: ("Basin Bayou", 1e6, 800.0), 4: ("Shared Pass", 1e6, 5.0), 5: ("Small Creek", 60.0, 50.0)}
+    # one flowline per system (NHDPlusID = 100 + terminal id)
+    vaa = pd.DataFrame({"NHDPlusID": [100.0 + t for t in sys_], "TerminalPa": [float(t) for t in sys_]})
+    # links: main -> pass, main -> basin (diversion), main & basin -> shared pass, main -> creek
+    flow = pd.DataFrame({"FromNHDPID": [101.0, 101.0, 101.0, 103.0, 101.0],
+                         "ToNHDPID": [102.0, 103.0, 104.0, 104.0, 105.0]})
+    gpkg = tmp_path / "t.gpkg"
+    pyogrio.write_dataframe(vaa, gpkg, layer="NHDPlusFlowlineVAA")
+    pyogrio.write_dataframe(flow, gpkg, layer="NHDPlusFlow", append=True)
+    riv = pd.DataFrame({"terminalpa": [float(t) for t in sys_],
+                        "outlet_da_km2": [v[1] for v in sys_.values()],
+                        "local_area_km2": [v[2] for v in sys_.values()],
+                        "name": [v[0] for v in sys_.values()],
+                        "main_len_km": [100.0, 5.0, 60.0, 2.0, 10.0]})
+    g = nhd.merge_distributaries(str(gpkg), riv).set_index("terminalpa")
+    rid = g.river_id
+    assert rid[2.0] == rid[1.0] == 1.0          # pass joins the river
+    assert rid[4.0] == 1.0                      # shared pass goes to the larger donor only
+    assert rid[3.0] == 3.0                      # diversion-fed basin stays its own system
+    assert rid[5.0] == 5.0                      # canal-linked creek (small DA) stays separate
+    assert g.river_name[2.0] == "Main River" and g.river_name[3.0] == "Basin Bayou"
+    assert g.river_local_km2[1.0] == 1015.0

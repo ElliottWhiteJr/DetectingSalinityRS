@@ -28,7 +28,7 @@ CRS = "EPSG:5070"
 KEEP_FTYPE = (460, 558, 336, 334)
 FLOW_COLS = ["NHDPlusID", "GNIS_Name", "FType", "geometry"]
 VAA_COLS = ["NHDPlusID", "PathLength", "TerminalPa", "LevelPathI", "StreamOrde", "TotDASqKm",
-            "Divergence", "HydroSeq"]
+            "Divergence", "HydroSeq", "AreaSqKm"]
 
 
 def build_flowlines(gpkg, coastline=None, simplify_m=5.0) -> gpd.GeoDataFrame:
@@ -67,27 +67,41 @@ def build_flowlines(gpkg, coastline=None, simplify_m=5.0) -> gpd.GeoDataFrame:
     else:
         out_pts["outlet_coast_km"] = np.nan
     riv = out_pts.drop(columns="geometry").rename(columns={"totdasqkm": "outlet_da_km2"})
+    # local catchment area of each terminal system (excludes area inherited through
+    # divergences/diversions, which TotDASqKm carries in full)
+    local = vaa.groupby("TerminalPa")["AreaSqKm"].sum()
+    riv["local_area_km2"] = riv["terminalpa"].map(local).fillna(0)
     riv["name"] = riv["terminalpa"].map(names)
     riv["main_len_km"] = riv["terminalpa"].map(term.geometry.length.groupby(term["terminalpa"]).sum()
                                                / 1000)
     groups = merge_distributaries(gpkg, riv)
     riv = riv.merge(groups, on="terminalpa", how="left")
-    fl = fl.merge(riv[["terminalpa", "outlet_coast_km", "river_id", "river_name", "river_da_km2"]],
-                  on="terminalpa", how="left")
+    fl = fl.merge(riv[["terminalpa", "outlet_coast_km", "river_id", "river_name", "river_da_km2",
+                       "river_local_km2"]], on="terminalpa", how="left")
+    fl = fl.drop(columns="areasqkm")
     return fl[["nhdplusid", "gnis_name", "ftype", "pathlength", "terminalpa", "river_id",
                "levelpathi", "streamorde", "totdasqkm", "divergence", "river_name",
-               "river_da_km2", "outlet_coast_km", "geometry"]]
+               "river_da_km2", "river_local_km2", "outlet_coast_km", "geometry"]]
 
 
-def merge_distributaries(gpkg, riv, min_ratio=0.5):
+def merge_distributaries(gpkg, riv, min_ratio=0.5, max_local_ratio=0.25, max_local_km2=None):
     """Group terminal paths that are distributaries of one river.
 
     NHDPlus gives every delta/distributary outlet its own TerminalPa. Using the
     NHDPlusFlow table, a terminal system B fed by system A is merged into A when
-    B's outlet drainage area is >= min_ratio of A's (a real distributary),
-    which leaves small creeks linked by canals separate. Returns terminalpa ->
-    river_id (largest system of the group), river_name (longest named main stem),
-    river_da_km2.
+
+      * B's outlet drainage area is >= min_ratio of A's (B carries A's water), and
+      * B's own local catchment is <= max_local_ratio of A's (B is mostly channel,
+        like a delta pass), and optionally <= max_local_km2.
+
+    Each B attaches to one donor only (the one with the largest local catchment).
+    The second test keeps separate basins that only receive a diversion. For example,
+    the Barataria Basin gets Mississippi water through Davis Pond, so its outlet
+    TotDASqKm equals the Mississippi's, yet it drains thousands of km2 of its own.
+    Small creeks linked by canals also stay separate (first test). Returns
+    terminalpa -> river_id (system with the largest local catchment), river_name (its main
+    stem, else the longest named main stem), river_da_km2 (outlet drainage area), river_local_km2
+    (summed local catchment area of the group).
     """
     import pyogrio
 
@@ -97,33 +111,46 @@ def merge_distributaries(gpkg, riv, min_ratio=0.5):
                                  columns=["NHDPlusID", "TerminalPa"], read_geometry=False)
     tp = vaa.set_index("NHDPlusID")["TerminalPa"]
     da = riv.set_index("terminalpa")["outlet_da_km2"]
+    loc = riv.set_index("terminalpa")["local_area_km2"]
     f = pd.DataFrame({"a": flow["FromNHDPID"].map(tp), "b": flow["ToNHDPID"].map(tp)}).dropna()
     f = f[f.a != f.b].drop_duplicates()
     f["da_a"], f["da_b"] = f.a.map(da), f.b.map(da)
-    f = f[(f.da_a > 0) & (f.da_b > 0) & (f.da_b >= min_ratio * f.da_a)]
+    f["loc_a"], f["loc_b"] = f.a.map(loc), f.b.map(loc)
+    ok = (f.da_a > 0) & (f.da_b > 0) & (f.da_b >= min_ratio * f.da_a)
+    ok &= f.loc_b <= max_local_ratio * f.loc_a
+    if max_local_km2 is not None:
+        ok &= f.loc_b <= max_local_km2
+    f = f[ok]
 
-    parent = {t: t for t in riv["terminalpa"]}
+    # each qualifying receiver attaches to ONE donor (largest local catchment). Union-find
+    # over all links would chain two large basins that share a small pass or canal;
+    # here every step goes to a >= 1/max_local_ratio larger catchment, so chains end
+    # at a basin that is no one's distributary and there are no cycles.
+    best = (f.sort_values(["b", "loc_a"], ascending=[True, False]).drop_duplicates("b")
+            .set_index("b")["a"].to_dict())
 
     def find(x):
-        while parent.get(x, x) != x:
-            parent[x] = parent.get(parent[x], parent[x])
-            x = parent[x]
+        seen = set()
+        while x in best and x not in seen:
+            seen.add(x)
+            x = best[x]
         return x
 
-    for a, b in zip(f.a, f.b):
-        if a in parent and b in parent:
-            ra, rb = find(a), find(b)
-            if ra != rb:
-                parent[rb] = ra
-    g = riv[["terminalpa", "outlet_da_km2", "name", "main_len_km"]].copy()
+    g = riv[["terminalpa", "outlet_da_km2", "local_area_km2", "name", "main_len_km"]].copy()
     g["root"] = g["terminalpa"].map(find)
-    rep = g.sort_values("outlet_da_km2", ascending=False).groupby("root").agg(
-        river_id=("terminalpa", "first"), river_da_km2=("outlet_da_km2", "first"))
-    # name from the longest named main stem (deltas: the river, not a distributary)
+    # representative = the system with the largest local catchment (the river proper,
+    # not a pass that inherits the same total drainage area)
+    rep = g.sort_values(["local_area_km2", "outlet_da_km2"], ascending=False).groupby("root").agg(
+        river_id=("terminalpa", "first"), river_da_km2=("outlet_da_km2", "max"),
+        river_local_km2=("local_area_km2", "sum"))
+    # name: the representative system's own main stem; if unnamed, the longest named
+    # main stem in the group (deltas: the river, not a pass)
     nm = (g.dropna(subset=["name"]).sort_values("main_len_km", ascending=False)
-          .groupby("root")["name"].first().rename("river_name"))
+          .groupby("root")["name"].first().rename("longest_name"))
     g = g.join(rep, on="root").join(nm, on="root")
-    return g[["terminalpa", "river_id", "river_name", "river_da_km2"]]
+    own = g.set_index("terminalpa")["name"]
+    g["river_name"] = g["river_id"].map(own).fillna(g["longest_name"])
+    return g[["terminalpa", "river_id", "river_name", "river_da_km2", "river_local_km2"]]
 
 
 def _last_point(geoms):
