@@ -1,0 +1,182 @@
+"""NHDPlus HR flowlines -> along-channel distance to the coast for sample points.
+
+NHDPlus HR value-added attributes used:
+  PathLength  km from the downstream end of a flowline to the network terminus
+  TerminalPa  identifier of the terminal path = the river system
+  LevelPathI  identifier of the stream (main path) a flowline belongs to
+
+Flowlines are digitised in the direction of flow, so a point's distance to
+the downstream end of its flowline is length - line_locate_point(). The
+channel distance to the coast is then
+
+  channel_km = PathLength + along-flowline offset + terminus-to-coast distance
+
+where the last term is ~0 for rivers that end at the coast and flags networks
+that end inland or at an HU4 boundary (check `outlet_coast_km`).
+"""
+from pathlib import Path
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import shapely
+
+CRS = "EPSG:5070"
+# FType codes kept: 460 StreamRiver, 558 ArtificialPath (through lakes/estuaries),
+# 336 CanalDitch, 334 Connector. Dropped: 566 Coastline, 420 Underground conduit,
+# 428 Pipeline.
+KEEP_FTYPE = (460, 558, 336, 334)
+FLOW_COLS = ["NHDPlusID", "GNIS_Name", "FType", "geometry"]
+VAA_COLS = ["NHDPlusID", "PathLength", "TerminalPa", "LevelPathI", "StreamOrde", "TotDASqKm",
+            "Divergence", "HydroSeq"]
+
+
+def build_flowlines(gpkg, coastline=None, simplify_m=5.0) -> gpd.GeoDataFrame:
+    """Reduce one NHDPlus HR HU4 GeoPackage to network flowlines with VAAs.
+
+    gpkg: path (or /vsizip/ path) to NHDPLUS_H_<hu4>_HU4_GPKG.gpkg.
+    coastline: GeoDataFrame of coastline lines (any CRS) for outlet_coast_km.
+    """
+    import pyogrio
+
+    fl = pyogrio.read_dataframe(gpkg, layer="NHDFlowline", columns=FLOW_COLS[:-1])
+    vaa = pyogrio.read_dataframe(gpkg, layer="NHDPlusFlowlineVAA", columns=VAA_COLS[1:] + ["NHDPlusID"],
+                                 read_geometry=False)
+    fl = fl[fl["FType"].isin(KEEP_FTYPE)]
+    fl = fl.merge(vaa, on="NHDPlusID", how="inner")  # network flowlines only
+    fl = fl[np.isfinite(fl["PathLength"]) & (fl["PathLength"] >= 0)]
+    geom = shapely.force_2d(fl.geometry.values)
+    geom = shapely.line_merge(geom)
+    fl = gpd.GeoDataFrame(fl.drop(columns="geometry"), geometry=geom, crs=fl.crs).to_crs(CRS)
+    if simplify_m:
+        fl["geometry"] = fl.geometry.simplify(simplify_m, preserve_topology=False)
+    fl.columns = [c if c == "geometry" else c.lower() for c in fl.columns]
+
+    # river system attributes from its terminal path
+    term = fl[fl["levelpathi"] == fl["terminalpa"]]
+    names = (term.dropna(subset=["gnis_name"]).sort_values("totdasqkm", ascending=False)
+             .groupby("terminalpa")["gnis_name"].first())
+    outlet = term.sort_values("hydroseq").groupby("terminalpa").head(1)  # most downstream
+    out_pts = gpd.GeoDataFrame(outlet[["terminalpa", "totdasqkm"]],
+                               geometry=_last_point(outlet.geometry.values), crs=CRS)
+    if coastline is not None:
+        c = coastline.to_crs(CRS)[["geometry"]]
+        j = gpd.sjoin_nearest(out_pts, c, distance_col="d")
+        j = j[~j.index.duplicated()]
+        out_pts["outlet_coast_km"] = j["d"] / 1000
+    else:
+        out_pts["outlet_coast_km"] = np.nan
+    riv = out_pts.drop(columns="geometry").rename(columns={"totdasqkm": "outlet_da_km2"})
+    riv["name"] = riv["terminalpa"].map(names)
+    riv["main_len_km"] = riv["terminalpa"].map(term.geometry.length.groupby(term["terminalpa"]).sum()
+                                               / 1000)
+    groups = merge_distributaries(gpkg, riv)
+    riv = riv.merge(groups, on="terminalpa", how="left")
+    fl = fl.merge(riv[["terminalpa", "outlet_coast_km", "river_id", "river_name", "river_da_km2"]],
+                  on="terminalpa", how="left")
+    return fl[["nhdplusid", "gnis_name", "ftype", "pathlength", "terminalpa", "river_id",
+               "levelpathi", "streamorde", "totdasqkm", "divergence", "river_name",
+               "river_da_km2", "outlet_coast_km", "geometry"]]
+
+
+def merge_distributaries(gpkg, riv, min_ratio=0.5):
+    """Group terminal paths that are distributaries of one river.
+
+    NHDPlus gives every delta/distributary outlet its own TerminalPa. Using the
+    NHDPlusFlow table, a terminal system B fed by system A is merged into A when
+    B's outlet drainage area is >= min_ratio of A's (a real distributary),
+    which leaves small creeks linked by canals separate. Returns terminalpa ->
+    river_id (largest system of the group), river_name (longest named main stem),
+    river_da_km2.
+    """
+    import pyogrio
+
+    flow = pyogrio.read_dataframe(gpkg, layer="NHDPlusFlow", columns=["FromNHDPID", "ToNHDPID"],
+                                  read_geometry=False)
+    vaa = pyogrio.read_dataframe(gpkg, layer="NHDPlusFlowlineVAA",
+                                 columns=["NHDPlusID", "TerminalPa"], read_geometry=False)
+    tp = vaa.set_index("NHDPlusID")["TerminalPa"]
+    da = riv.set_index("terminalpa")["outlet_da_km2"]
+    f = pd.DataFrame({"a": flow["FromNHDPID"].map(tp), "b": flow["ToNHDPID"].map(tp)}).dropna()
+    f = f[f.a != f.b].drop_duplicates()
+    f["da_a"], f["da_b"] = f.a.map(da), f.b.map(da)
+    f = f[(f.da_a > 0) & (f.da_b > 0) & (f.da_b >= min_ratio * f.da_a)]
+
+    parent = {t: t for t in riv["terminalpa"]}
+
+    def find(x):
+        while parent.get(x, x) != x:
+            parent[x] = parent.get(parent[x], parent[x])
+            x = parent[x]
+        return x
+
+    for a, b in zip(f.a, f.b):
+        if a in parent and b in parent:
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[rb] = ra
+    g = riv[["terminalpa", "outlet_da_km2", "name", "main_len_km"]].copy()
+    g["root"] = g["terminalpa"].map(find)
+    rep = g.sort_values("outlet_da_km2", ascending=False).groupby("root").agg(
+        river_id=("terminalpa", "first"), river_da_km2=("outlet_da_km2", "first"))
+    # name from the longest named main stem (deltas: the river, not a distributary)
+    nm = (g.dropna(subset=["name"]).sort_values("main_len_km", ascending=False)
+          .groupby("root")["name"].first().rename("river_name"))
+    g = g.join(rep, on="root").join(nm, on="root")
+    return g[["terminalpa", "river_id", "river_name", "river_da_km2"]]
+
+
+def _last_point(geoms):
+    """Downstream end point of each (merged) flowline."""
+    out = []
+    for g in geoms:
+        if g is None or g.is_empty:
+            out.append(None)
+            continue
+        if g.geom_type == "MultiLineString":
+            g = max(g.geoms, key=lambda p: p.length)
+        out.append(shapely.Point(g.coords[-1]))
+    return np.array(out, dtype=object)
+
+
+def channel_distance(points: gpd.GeoDataFrame, flowlines: gpd.GeoDataFrame,
+                     max_snap_m=3000.0) -> pd.DataFrame:
+    """Snap points to the nearest flowline and compute along-channel distance.
+
+    Returns a DataFrame aligned with `points.index` with columns
+    river_id (distributaries merged), terminal_id, river_name, channel_km,
+    snap_m, stream_order, totda_km2, outlet_coast_km, flowline_id. Points with no flowline within
+    max_snap_m get NaN.
+    """
+    pts = points[["geometry"]].to_crs(CRS)
+    j = gpd.sjoin_nearest(pts, flowlines, how="left", max_distance=max_snap_m,
+                          distance_col="snap_m")
+    j = j[~j.index.duplicated()]
+    out = pd.DataFrame(index=points.index)
+    hit = j["index_right"].notna()
+    line = flowlines.geometry.reindex(j.loc[hit, "index_right"].astype(int)).values
+    along = shapely.line_locate_point(line, j.loc[hit].geometry.values)
+    offset_km = (shapely.length(line) - along) / 1000.0
+    out["flowline_id"] = j["nhdplusid"]
+    out["river_id"] = j["river_id"]
+    out["terminal_id"] = j["terminalpa"]
+    out["river_name"] = j["river_name"]
+    out["stream_order"] = j["streamorde"]
+    out["totda_km2"] = j["totdasqkm"]
+    out["outlet_coast_km"] = j["outlet_coast_km"]
+    out["snap_m"] = j["snap_m"]
+    ck = np.full(len(out), np.nan)
+    ck[hit.values] = (j.loc[hit, "pathlength"].values + offset_km
+                      + np.nan_to_num(j.loc[hit, "outlet_coast_km"].values))
+    out["channel_km"] = ck
+    return out
+
+
+def load_flowlines(nhd_dir, hu4s=None) -> gpd.GeoDataFrame:
+    files = sorted(Path(nhd_dir).glob("flowlines_*.gpkg"))
+    if hu4s is not None:
+        files = [f for f in files if f.stem.split("_")[-1] in set(hu4s)]
+    if not files:
+        return gpd.GeoDataFrame(columns=["geometry"], geometry="geometry", crs=CRS)
+    return gpd.GeoDataFrame(pd.concat([gpd.read_file(f) for f in files], ignore_index=True),
+                            crs=CRS)

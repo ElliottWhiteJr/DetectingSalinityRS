@@ -4,12 +4,14 @@
     ~90 m), joined to the well salinity/water-level summary.
 (b) cfs_samples.parquet — random sample of CFS pixels per tile with all epoch
     metrics, C-CAP change label and covariates (elevation, distance to coast,
-    HUC8) for the basin-wide exposure models.
+    HUC8, NHDPlus river system and along-channel distance to the coast) for
+    the basin-wide exposure models.
 
 Example:
   python3 pipeline/03_extract.py --run runs/v1 \
       --wells wells/out/wells.geojson --wells-summary wells/out/wells_summary.csv \
-      --dem 3dep --shoreline data/coastline_gulf_atlantic.gpkg --huc8 data/wbd_hu8.gpkg
+      --dem 3dep --shoreline data/coastline_gulf_atlantic.gpkg --huc8 data/wbd_hu8.gpkg \
+      --nhd data/nhdplus
 """
 import argparse
 import sys
@@ -133,7 +135,34 @@ def sample_rasters(paths, x, y, groups):
     return out
 
 
-def add_covariates(df, dem=None, shoreline=None, huc8=None):
+def add_channel_distance(g, nhd_dir, max_snap_m=3000.0):
+    """Along-channel distance to the coast from NHDPlus HR (per HU4 file)."""
+    import geopandas as gpd
+
+    from swirs import nhd
+
+    cols = ["river_id", "terminal_id", "river_name", "channel_km", "snap_m", "stream_order",
+            "totda_km2", "outlet_coast_km", "flowline_id"]
+    res = pd.DataFrame(index=g.index, columns=cols, dtype=object)
+    hu4 = g["huc8"].astype(str).str[:4] if "huc8" in g else pd.Series("all", index=g.index)
+    for h, idx in g.groupby(hu4).groups.items():
+        fl = nhd.load_flowlines(nhd_dir, None if h == "all" else [h])
+        if fl.empty:
+            print(f"  no NHDPlus flowlines for HU4 {h} ({len(idx)} points)")
+            continue
+        res.loc[idx, cols] = nhd.channel_distance(gpd.GeoDataFrame(g.loc[idx]), fl, max_snap_m)[cols]
+    for c in cols:
+        if c != "river_name":
+            res[c] = pd.to_numeric(res[c])
+    res["river_id"] = res["river_id"].astype("Int64").astype(str).replace("<NA>", "")
+    res["terminal_id"] = res["terminal_id"].astype("Int64").astype(str).replace("<NA>", "")
+    res["flowline_id"] = res["flowline_id"].astype("Int64").astype(str).replace("<NA>", "")
+    for c in cols:
+        g[c] = res[c].values
+    return g
+
+
+def add_covariates(df, dem=None, shoreline=None, huc8=None, nhd_dir=None, max_snap_m=3000.0):
     import geopandas as gpd
 
     g = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df.x, df.y), crs=CRS)
@@ -151,6 +180,8 @@ def add_covariates(df, dem=None, shoreline=None, huc8=None):
         keep = [c for c in h.columns if c.lower() in ("huc8", "name")] + ["geometry"]
         g = gpd.sjoin(g, h[keep], how="left", predicate="within").drop(columns="index_right")
         g = g[~g.index.duplicated()]
+    if nhd_dir:
+        g = add_channel_distance(g, nhd_dir, max_snap_m)
     return pd.DataFrame(g.drop(columns="geometry"))
 
 
@@ -164,16 +195,19 @@ def main():
                     help='DEM raster(s) in metres, any CRS; "3dep" streams the USGS 1/3" seamless DEM')
     ap.add_argument("--shoreline", help="coastline lines (data/coastline_gulf_atlantic.gpkg)")
     ap.add_argument("--huc8", help="HUC8 polygons (data/wbd_hu8.gpkg)")
+    ap.add_argument("--nhd", help="NHDPlus HR folder from 00_download_data.py (data/nhdplus)")
+    ap.add_argument("--max-snap-m", type=float, default=3000.0,
+                    help="max distance from a pixel to its flowline (default 3000 m)")
     a = ap.parse_args()
     run = Path(a.run)
 
     if a.wells:
         wdf = extract_wells(run, a.wells, a.wells_summary)
-        wdf = add_covariates(wdf.dropna(subset=["x"]), a.dem, a.shoreline, a.huc8)
+        wdf = add_covariates(wdf.dropna(subset=["x"]), a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m)
         wdf.to_csv(run / "wells_phenometrics.csv", index=False)
         print(f"wells -> {run / 'wells_phenometrics.csv'} ({len(wdf)} rows)")
     s = sample_tiles(run, run / "tiles.csv", a.n_per_tile)
-    s = add_covariates(s, a.dem, a.shoreline, a.huc8)
+    s = add_covariates(s, a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m)
     s.to_parquet(run / "cfs_samples.parquet", index=False)
     s.to_csv(run / "cfs_samples.csv.gz", index=False, float_format="%.5g")  # for R without arrow
     print(f"samples -> {run / 'cfs_samples.parquet'} ({len(s):,} pixels)")

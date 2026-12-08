@@ -7,6 +7,12 @@
                                 reduced to one HUC8 layer: data/wbd_hu8.gpkg
   Coastline (Census TIGER)      Atlantic + Gulf shoreline: data/coastline_gulf_atlantic.gpkg
   Sea-level trends (NOAA CO-OPS) station SLR trends: data/noaa_slr_trends.csv
+  NHDPlus HR (USGS)             per HU4: network flowlines with PathLength /
+                                river system (data/nhdplus/flowlines_<hu4>.gpkg),
+                                all flowlines incl. ditches/canals for drainage
+                                statistics (allflow_<hu4>.gpkg) and HUC12s
+                                (wbdhu12_<hu4>.gpkg). HU4s from --nhd-hu4, or
+                                from the tiles of step 01 with --tiles.
 
 Not downloaded (streamed on demand by later steps):
   Landsat C2 L2    Microsoft Planetary Computer STAC (step 02)
@@ -15,6 +21,7 @@ Not downloaded (streamed on demand by later steps):
 Example:
   python3 pipeline/00_download_data.py --out data
   python3 pipeline/00_download_data.py --out data --only ccap --ccap-years 1996 2010 2016 2021
+  python3 pipeline/00_download_data.py --out data --only nhdplus --tiles runs/v1/tiles.csv
 """
 import argparse
 import json
@@ -44,6 +51,8 @@ WBD_URL = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/WBD/HU2/G
 WBD_REGIONS = ["01", "02", "03", "08", "12"]
 TIGER_URL = "https://www2.census.gov/geo/tiger/TIGER{y}/COASTLINE/tl_{y}_us_coastline.zip"
 SLR_URL = "https://api.tidesandcurrents.noaa.gov/dpapi/prod/webapi/product/sealvltrends.json"
+NHD_BUCKET = "https://prd-tnm.s3.amazonaws.com/"
+NHD_PREFIX = "StagedProducts/Hydrography/NHDPlusHR/VPU/Current/GPKG/NHDPLUS_H_{hu4}_HU4_"
 UA = {"User-Agent": "DetectingSalinityRS-data-downloader"}
 
 
@@ -150,22 +159,90 @@ def get_slr(out: Path):
     print(f"  ok {dest} ({len(df)} stations)")
 
 
+def hu4s_from_tiles(tiles_csv, wbd_hu8):
+    import geopandas as gpd
+    import pandas as pd
+
+    t = pd.read_csv(tiles_csv)
+    pts = gpd.GeoDataFrame(t, geometry=gpd.points_from_xy((t.xmin + t.xmax) / 2, (t.ymin + t.ymax) / 2),
+                           crs="EPSG:5070")
+    h = gpd.read_file(wbd_hu8).to_crs("EPSG:5070")[["huc8", "geometry"]]
+    j = gpd.sjoin(pts, h, how="inner")
+    return sorted(j["huc8"].str[:4].unique())
+
+
+def get_nhdplus(out: Path, hu4s, keep_zips=False):
+    import re
+
+    import geopandas as gpd
+    import pyogrio
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from swirs import nhd
+
+    print(f"NHDPlus HR ({len(hu4s)} HU4s)")
+    d = out / "nhdplus"
+    d.mkdir(parents=True, exist_ok=True)
+    coast_path = out / "coastline_gulf_atlantic.gpkg"
+    coast = gpd.read_file(coast_path) if coast_path.exists() else None
+    for hu4 in hu4s:
+        f_net, f_all, f_h12 = (d / f"flowlines_{hu4}.gpkg", d / f"allflow_{hu4}.gpkg",
+                               d / f"wbdhu12_{hu4}.gpkg")
+        if f_net.exists() and f_all.exists() and f_h12.exists():
+            print(f"  ok (exists) {hu4}")
+            continue
+        lst = requests.get(NHD_BUCKET, params={"list-type": "2", "prefix": NHD_PREFIX.format(hu4=hu4)},
+                           headers=UA, timeout=60).text
+        keys = [k for k in re.findall(r"<Key>([^<]*)</Key>", lst) if k.endswith("_GPKG.zip")]
+        if not keys:
+            print(f"  no NHDPlus HR GeoPackage for HU4 {hu4}")
+            continue
+        z = fetch(NHD_BUCKET + sorted(keys)[-1], out / "raw" / Path(sorted(keys)[-1]).name)
+        with zipfile.ZipFile(z) as zf:
+            gp = next(n for n in zf.namelist() if n.lower().endswith(".gpkg"))
+        src = f"/vsizip/{z}/{gp}"
+        nhd.build_flowlines(src, coast).to_file(f_net, driver="GPKG")
+        allf = pyogrio.read_dataframe(src, layer="NHDFlowline", columns=["NHDPlusID", "FType", "FCode"])
+        allf = allf.set_geometry(allf.geometry.force_2d()).to_crs("EPSG:5070")
+        allf.columns = [c.lower() if c != "geometry" else c for c in allf.columns]
+        allf.to_file(f_all, driver="GPKG")
+        h12 = pyogrio.read_dataframe(src, layer="WBDHU12", columns=["HUC12", "Name", "AreaSqKm"])
+        h12 = h12.to_crs("EPSG:5070")
+        h12.columns = [c.lower() if c != "geometry" else c for c in h12.columns]
+        h12.to_file(f_h12, driver="GPKG")
+        print(f"  ok HU4 {hu4}: {len(allf):,} flowlines, {len(h12)} HUC12s")
+        if not keep_zips:
+            z.unlink()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="data")
-    ap.add_argument("--only", nargs="+", choices=["ccap", "wbd", "coastline", "slr"],
+    ap.add_argument("--only", nargs="+", choices=["ccap", "wbd", "coastline", "slr", "nhdplus"],
                     help="subset of datasets (default: all)")
     ap.add_argument("--ccap-years", nargs="+", type=int, default=[1996, 2021])
     ap.add_argument("--wbd-regions", nargs="+", default=WBD_REGIONS)
     ap.add_argument("--keep-zips", action="store_true")
+    ap.add_argument("--nhd-hu4", nargs="+", help="HU4 codes for NHDPlus HR (e.g. 0311 0809)")
+    ap.add_argument("--tiles", help="tiles.csv from step 01: NHDPlus HU4s are derived from it")
     a = ap.parse_args()
     out = Path(a.out)
-    want = set(a.only or ["ccap", "wbd", "coastline", "slr"])
+    default = ["ccap", "wbd", "coastline", "slr"] + (["nhdplus"] if (a.tiles or a.nhd_hu4) else [])
+    want = set(a.only or default)
     failed = []
+
+    def nhd_hu4s():
+        if a.nhd_hu4:
+            return a.nhd_hu4
+        if a.tiles:
+            return hu4s_from_tiles(a.tiles, out / "wbd_hu8.gpkg")
+        raise ValueError("NHDPlus needs --nhd-hu4 or --tiles (run step 01 first)")
+
     for name, fn in [("ccap", lambda: get_ccap(out, a.ccap_years)),
                      ("wbd", lambda: get_wbd(out, a.wbd_regions, a.keep_zips)),
                      ("coastline", lambda: get_coastline(out, keep_zips=a.keep_zips)),
-                     ("slr", lambda: get_slr(out))]:
+                     ("slr", lambda: get_slr(out)),
+                     ("nhdplus", lambda: get_nhdplus(out, nhd_hu4s(), a.keep_zips))]:
         if name in want:
             try:
                 fn()

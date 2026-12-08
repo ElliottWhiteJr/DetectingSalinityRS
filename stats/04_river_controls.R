@@ -2,14 +2,23 @@
 # Step 4: river-control statistics for the basin-scale CFS analysis.
 #
 # Replaces the hand-picked upstream/downstream pairs of White & Kaplan (2021)
-# with controls assigned automatically within each river basin (HUC8, falling
-# back to HUC6 when a HUC8 has too few upland swamp pixels):
+# with controls assigned automatically within each river.
 #
-#   control  = persistent swamp (C-CAP PFO in 1996 AND 2021), elevation at or
-#              above the basin's upper quartile (and >= --ctrl-min-elev m),
-#              distance to coast at or above the basin median
-#   exposed  = swamp at or below --exposed-max-elev m (NAVD88)
-#   others   = intermediate; used in the continuous models only
+# --control-by channel (default when NHDPlus columns are present):
+#   basin    = NHDPlus HR river system (distributaries merged), falling back to
+#              the HUC6 pool when a river has < --min-n control pixels
+#   control  = persistent swamp (C-CAP PFO in 1996 AND 2021) at or beyond the
+#              river's upper quartile of along-channel distance to the coast
+#              and >= --ctrl-min-km km upstream
+#   exposed  = swamp <= --exposed-max-km km upstream of the coast
+#   pixels farther than --max-snap-m from any flowline are dropped (not
+#   floodplain swamp)
+# --control-by elevation:
+#   basin    = HUC8 (HUC6 fallback)
+#   control  = persistent swamp at or above the basin's upper-quartile
+#              elevation (and >= --ctrl-min-elev m) and median distance to coast
+#   exposed  = swamp <= --exposed-max-elev m (NAVD88)
+# others = intermediate; used in the continuous models only
 #
 # Then, per basin:
 #   * the nine 2021 hypotheses, re-expressed with the per-pixel phenometrics
@@ -26,7 +35,9 @@
 #
 # Usage:
 #   Rscript stats/04_river_controls.R --run runs/v1 [--out runs/v1/stats]
-#       [--ctrl-min-elev 2] [--ctrl-q 0.75] [--exposed-max-elev 1.5]
+#       [--control-by channel|elevation] [--ctrl-q 0.75]
+#       [--ctrl-min-km 25] [--exposed-max-km 10] [--max-snap-m 1500]
+#       [--ctrl-min-elev 2] [--exposed-max-elev 1.5]
 #       [--min-n 30] [--n-test 200] [--alpha 0.05] [--seed 1]
 #
 # Packages: dplyr, tidyr, mgcv, ggplot2 (arrow optional).
@@ -40,15 +51,15 @@ suppressPackageStartupMessages({
 
 # ------------------------------------------------------------------ options
 parse_args <- function(argv) {
-  opt <- list(run = NULL, out = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
-              exposed_max_elev = 1.5, min_n = 30, n_test = 200, alpha = 0.05,
-              seed = 1)
+  opt <- list(run = NULL, out = NULL, control_by = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
+              exposed_max_elev = 1.5, ctrl_min_km = 25, exposed_max_km = 10,
+              max_snap_m = 1500, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
   i <- 1
   while (i <= length(argv)) {
     key <- gsub("-", "_", sub("^--", "", argv[i]))
     if (!key %in% names(opt)) stop("unknown option ", argv[i])
     val <- argv[i + 1]
-    opt[[key]] <- if (key %in% c("run", "out")) val else as.numeric(val)
+    opt[[key]] <- if (key %in% c("run", "out", "control_by")) val else as.numeric(val)
     i <- i + 2
   }
   if (is.null(opt$run)) stop("--run is required")
@@ -71,7 +82,7 @@ read_samples <- function(run) {
   if (file.exists(pq) && requireNamespace("arrow", quietly = TRUE)) {
     as.data.frame(arrow::read_parquet(pq))
   } else if (file.exists(cs)) {
-    read.csv(cs, colClasses = c(huc8 = "character"))
+    read.csv(cs, colClasses = c(huc8 = "character", river_id = "character"))
   } else stop("no cfs_samples.parquet (with arrow) or cfs_samples.csv.gz in ", run)
 }
 
@@ -96,59 +107,86 @@ raw <- raw %>%
   # keep swamp that persisted or was lost to scrub-shrub / marsh / water;
   # drop conversion to development/agriculture (label 4: not SWI)
   filter(!is.na(huc8), is.finite(elev_m), is.finite(dist_coast_m), ccap_label %in% 0:3)
-say("%d sample pixels in %d HUC8s after filtering", nrow(raw), n_distinct(raw$huc8))
+has_nhd <- all(c("channel_km", "river_id", "snap_m") %in% names(raw))
+if (is.null(opt$control_by)) opt$control_by <- if (has_nhd) "channel" else "elevation"
+if (opt$control_by == "channel" && !has_nhd) stop("--control-by channel needs 03_extract.py --nhd")
+if (opt$control_by == "channel") {
+  n0 <- nrow(raw)
+  raw <- raw %>%
+    filter(is.finite(channel_km), is.finite(snap_m), snap_m <= opt$max_snap_m,
+           !is.na(river_id), river_id != "") %>%
+    mutate(basin1 = paste0("R", river_id), dmet = channel_km)
+  say("channel mode: kept %d of %d pixels within %g m of an NHDPlus flowline",
+      nrow(raw), n0, opt$max_snap_m)
+} else {
+  raw <- raw %>% mutate(basin1 = huc8, dmet = dist_coast_km)
+}
+raw <- raw %>% mutate(ldist = log1p(dmet))
+if (!"river_name" %in% names(raw)) raw$river_name <- NA_character_
+say("%d sample pixels in %d %s basins (%d HUC8s) after filtering", nrow(raw),
+    n_distinct(raw$basin1), opt$control_by, n_distinct(raw$huc8))
 
 # ------------------------------------------------------------------ controls
 ctrl_flag <- function(px, level) {
-  px %>%
-    group_by(.data[[level]]) %>%
-    mutate(thr = max(opt$ctrl_min_elev, quantile(elev_m, opt$ctrl_q, na.rm = TRUE)),
-           flag = ccap_label == 0 & elev_m >= thr &
-             dist_coast_m >= median(dist_coast_m, na.rm = TRUE)) %>%
-    ungroup() %>%
-    select(pid, flag, thr)
+  g <- px %>% group_by(.data[[level]])
+  g <- if (opt$control_by == "channel") {
+    # upstream reaches of the same river network
+    g %>% mutate(thr = max(opt$ctrl_min_km, quantile(dmet, opt$ctrl_q, na.rm = TRUE)),
+                 flag = ccap_label == 0 & dmet >= thr)
+  } else {
+    g %>% mutate(thr = max(opt$ctrl_min_elev, quantile(elev_m, opt$ctrl_q, na.rm = TRUE)),
+                 flag = ccap_label == 0 & elev_m >= thr &
+                   dist_coast_m >= median(dist_coast_m, na.rm = TRUE))
+  }
+  g %>% ungroup() %>% select(pid, flag, thr)
 }
-f8 <- ctrl_flag(raw, "huc8") %>% rename(ctrl8 = flag, thr8 = thr)
+f1 <- ctrl_flag(raw, "basin1") %>% rename(ctrl1 = flag, thr1 = thr)
 f6 <- ctrl_flag(raw, "huc6") %>% rename(ctrl6 = flag, thr6 = thr)
-px <- raw %>% left_join(f8, by = "pid") %>% left_join(f6, by = "pid")
+px <- raw %>% left_join(f1, by = "pid") %>% left_join(f6, by = "pid")
+lvl1 <- if (opt$control_by == "channel") "river" else "HUC8"
 
-# basin unit for each HUC8: its own HUC8 if it has enough upland controls,
-# else the HUC6 pool (controls may then come from neighbouring HUC8s)
-n8 <- px %>% group_by(huc8) %>% summarise(n8 = sum(ctrl8), .groups = "drop")
+# control unit for each basin: itself if it has enough controls, else the
+# HUC6 pool (controls may then come from neighbouring rivers / HUC8s).
+# A river spanning HUC6s takes the HUC6 holding most of its pixels.
+n1 <- px %>% group_by(basin1) %>%
+  summarise(n1 = sum(ctrl1), huc6_main = names(which.max(table(huc6))), .groups = "drop")
 n6 <- px %>% group_by(huc6) %>% summarise(n6 = sum(ctrl6), .groups = "drop")
-unit_of <- n8 %>%
-  mutate(huc6 = substr(huc8, 1, 6)) %>%
-  left_join(n6, by = "huc6") %>%
-  mutate(ctrl_scale = case_when(n8 >= opt$min_n ~ "HUC8", n6 >= opt$min_n ~ "HUC6",
+unit_of <- n1 %>%
+  left_join(n6, by = c("huc6_main" = "huc6")) %>%
+  mutate(ctrl_scale = case_when(n1 >= opt$min_n ~ lvl1, n6 >= opt$min_n ~ "HUC6",
                                 TRUE ~ "none"),
-         ctrl_unit = ifelse(ctrl_scale == "HUC6", huc6, huc8))
+         ctrl_unit = ifelse(ctrl_scale == "HUC6", paste0("H6:", huc6_main), basin1))
 px <- px %>%
-  left_join(unit_of %>% select(huc8, ctrl_scale, ctrl_unit), by = "huc8") %>%
-  mutate(elev_thr = ifelse(ctrl_scale == "HUC6", thr6, thr8),
-         is_ctrl = ifelse(ctrl_scale == "HUC6", ctrl6, ctrl8),
-         group = case_when(is_ctrl ~ "control",
-                           elev_m <= opt$exposed_max_elev ~ "exposed",
-                           TRUE ~ "intermediate"))
+  left_join(unit_of %>% select(basin1, huc6_main, ctrl_scale, ctrl_unit), by = "basin1") %>%
+  mutate(thr = ifelse(ctrl_scale == "HUC6", thr6, thr1),
+         is_ctrl = ifelse(ctrl_scale == "HUC6", ctrl6, ctrl1),
+         exposed = if (opt$control_by == "channel") dmet <= opt$exposed_max_km
+                   else elev_m <= opt$exposed_max_elev,
+         group = case_when(is_ctrl ~ "control", exposed ~ "exposed", TRUE ~ "intermediate"))
 
-# control pixels of a unit (works for HUC8 and HUC6 units)
+# control pixels of a unit (basin1 units or "H6:" pools)
 ctrl_rows <- function(d, u) {
-  if (nchar(u) == 8) d$ctrl8 & d$huc8 == u else d$ctrl6 & d$huc6 == u
+  if (startsWith(u, "H6:")) d$ctrl6 & d$huc6 == substring(u, 4) else d$ctrl1 & d$basin1 == u
 }
 
 ctrl_table <- px %>%
-  group_by(huc8, huc6, ctrl_scale, ctrl_unit) %>%
-  summarise(name = if ("name" %in% names(px)) first(name) else NA_character_,
+  group_by(basin1, ctrl_scale, ctrl_unit) %>%
+  summarise(river_name = first(river_name), huc8 = names(which.max(table(huc8))),
+            huc6 = first(huc6_main),
+            name = if ("name" %in% names(px)) first(name) else NA_character_,
             n = n(), n_exposed = sum(group == "exposed"),
-            ctrl_elev_thr_m = first(elev_thr),
+            ctrl_threshold = first(thr),
+            median_dmet = median(dmet), max_dmet = max(dmet),
             median_elev_m = median(elev_m), lost_frac = mean(ccap_label > 0),
             .groups = "drop") %>%
-  left_join(n8, by = "huc8") %>% left_join(n6, by = "huc6") %>%
-  mutate(n_control = ifelse(ctrl_scale == "HUC6", n6, ifelse(ctrl_scale == "HUC8", n8, 0L))) %>%
-  select(-n8, -n6)
+  left_join(n1 %>% select(basin1, n1), by = "basin1") %>% left_join(n6, by = "huc6") %>%
+  mutate(n_control = ifelse(ctrl_scale == "HUC6", n6, ifelse(ctrl_scale == lvl1, n1, 0L)),
+         threshold_units = ifelse(opt$control_by == "channel", "channel_km", "elev_m")) %>%
+  select(-n1, -n6)
 write.csv(ctrl_table, file.path(opt$out, "control_assignment.csv"), row.names = FALSE)
-say("controls: %d HUC8s on own HUC8, %d on HUC6 fallback, %d without controls",
-    sum(ctrl_table$ctrl_scale == "HUC8"), sum(ctrl_table$ctrl_scale == "HUC6"),
-    sum(ctrl_table$ctrl_scale == "none"))
+say("controls (%s): %d basins on own %s, %d on HUC6 fallback, %d without controls",
+    opt$control_by, sum(ctrl_table$ctrl_scale == lvl1), lvl1,
+    sum(ctrl_table$ctrl_scale == "HUC6"), sum(ctrl_table$ctrl_scale == "none"))
 
 # ------------------------------------------------------------------ deltas
 long_all <- to_long(px)
@@ -159,7 +197,8 @@ ref <- function(flag, level) {
     summarise(across(all_of(DELTA), ~ median(.x, na.rm = TRUE), .names = "ctrl_{.col}"),
               .groups = "drop")
 }
-ctrl_ref <- bind_rows(ref("ctrl8", "huc8"), ref("ctrl6", "huc6"))
+ctrl_ref <- bind_rows(ref("ctrl1", "basin1"),
+                      ref("ctrl6", "huc6") %>% mutate(ctrl_unit = paste0("H6:", ctrl_unit)))
 long <- long_all %>%
   filter(ctrl_scale != "none") %>%
   left_join(ctrl_ref, by = c("ctrl_unit", "epoch"))
@@ -201,7 +240,7 @@ chg <- long_all %>%
   filter(epoch %in% c(first_ep, last_ep)) %>%
   left_join(ctrl_ref, by = c("ctrl_unit", "epoch")) %>%
   mutate(d_p50 = p50 - ctrl_p50) %>%
-  select(pid, huc8, huc6, ctrl8, ctrl6, ctrl_unit, group, epoch, d_p50, p50, gs_ds) %>%
+  select(pid, basin1, huc6, ctrl1, ctrl6, ctrl_unit, group, epoch, d_p50, p50, gs_ds) %>%
   pivot_wider(names_from = epoch, values_from = c(d_p50, p50, gs_ds)) %>%
   mutate(ch_d_p50 = .data[[paste0("d_p50_", last_ep)]] - .data[[paste0("d_p50_", first_ep)]],
          ch_p50 = .data[[paste0("p50_", last_ep)]] - .data[[paste0("p50_", first_ep)]],
@@ -235,19 +274,19 @@ direction_ok <- function(h, eff) {
 }
 tests <- tests %>%
   mutate(supported = !is.na(p) & p < opt$alpha & direction_ok(hypothesis, eff)) %>%
-  left_join(ctrl_table %>% distinct(ctrl_unit, ctrl_scale), by = "ctrl_unit") %>%
-  distinct()
+  left_join(ctrl_table %>% group_by(ctrl_unit) %>%
+              summarise(ctrl_scale = first(ctrl_scale), huc2 = substr(first(huc8), 1, 2),
+                        river_name = first(river_name), .groups = "drop"),
+            by = "ctrl_unit")
 write.csv(tests, file.path(opt$out, "hypothesis_tests_by_basin.csv"), row.names = FALSE)
 
 support <- tests %>%
   filter(!is.na(p)) %>%
-  mutate(huc2 = substr(ctrl_unit, 1, 2)) %>%
   group_by(hypothesis) %>%
   summarise(n_basins = n(), pct_supported = 100 * mean(supported),
             median_effect = median(eff, na.rm = TRUE), .groups = "drop")
 support_huc2 <- tests %>%
   filter(!is.na(p)) %>%
-  mutate(huc2 = substr(ctrl_unit, 1, 2)) %>%
   group_by(huc2, hypothesis) %>%
   summarise(n_basins = n(), pct_supported = 100 * mean(supported), .groups = "drop")
 write.csv(support, file.path(opt$out, "hypothesis_support_summary.csv"), row.names = FALSE)
@@ -266,15 +305,16 @@ ggsave(file.path(opt$out, "hypothesis_support_by_huc2.png"), p, width = 7, heigh
 
 # ------------------------------------------------------------------ gradient GAMs
 gdat <- long %>%
-  mutate(huc8f = factor(huc8), epochf = factor(epoch), ldist = log1p(dist_coast_km))
+  mutate(basinf = factor(basin1), epochf = factor(epoch))
 gam_out <- file.path(opt$out, "gam_summaries.txt")
 cat("Departure from basin control along the exposure gradient\n",
-    "d_metric ~ s(elev_m) + s(log1p(dist_coast_km)) + s(lat) + epoch + s(HUC8, re)\n\n",
+    sprintf("d_metric ~ s(elev_m) + s(log1p(%s)) + s(lat) + epoch + s(basin, re)\n\n",
+            ifelse(opt$control_by == "channel", "channel_km", "dist_coast_km")),
     file = gam_out)
-n_huc8 <- nlevels(gdat$huc8f)
+n_bas <- nlevels(gdat$basinf)
 for (m in c("d_p50", "d_gs_ds", "d_gs", "d_ds", "d_amp")) {
-  f <- if (n_huc8 > 1) {
-    as.formula(paste(m, "~ s(elev_m, k = 8) + s(ldist, k = 8) + s(lat, k = 8) + epochf + s(huc8f, bs = 're')"))
+  f <- if (n_bas > 1) {
+    as.formula(paste(m, "~ s(elev_m, k = 8) + s(ldist, k = 8) + s(lat, k = 8) + epochf + s(basinf, bs = 're')"))
   } else {
     as.formula(paste(m, "~ s(elev_m, k = 8) + s(ldist, k = 8) + epochf"))
   }
@@ -286,9 +326,11 @@ for (m in c("d_p50", "d_gs_ds", "d_gs", "d_ds", "d_amp")) {
   par(mfrow = c(1, 3))
   plot(fit, select = 1, shade = TRUE, xlab = "elevation (m NAVD88)", ylab = m)
   abline(h = 0, lty = 2)
-  plot(fit, select = 2, shade = TRUE, xlab = "log(1 + distance to coast, km)", ylab = m)
+  plot(fit, select = 2, shade = TRUE, ylab = m,
+       xlab = ifelse(opt$control_by == "channel", "log(1 + channel distance to coast, km)",
+                     "log(1 + distance to coast, km)"))
   abline(h = 0, lty = 2)
-  if (n_huc8 > 1) { plot(fit, select = 3, shade = TRUE, xlab = "latitude", ylab = m); abline(h = 0, lty = 2) }
+  if (n_bas > 1) { plot(fit, select = 3, shade = TRUE, xlab = "latitude", ylab = m); abline(h = 0, lty = 2) }
   dev.off()
 }
 say("GAM summaries -> %s", gam_out)
@@ -302,13 +344,12 @@ auc <- function(y, s) {
 }
 ew <- long %>%
   filter(epoch == first_ep) %>%
-  mutate(lost = as.integer(ccap_label > 0), huc8f = factor(huc8),
-         ldist = log1p(dist_coast_km)) %>%
+  mutate(lost = as.integer(ccap_label > 0), basinf = factor(basin1)) %>%
   filter(is.finite(d_p50), is.finite(d_gs_ds), is.finite(d_ds))
 ew_res <- NULL
 if (sum(ew$lost) >= 20 && sum(ew$lost == 0) >= 20) {
-  folds <- as.integer(factor(ew$huc8)) %% 5 + 1  # grouped by basin
-  re <- if (nlevels(ew$huc8f) > 5) " + s(huc8f, bs = 're')" else ""
+  folds <- as.integer(factor(ew$basin1)) %% 5 + 1  # grouped by basin
+  re <- if (nlevels(ew$basinf) > 5) " + s(basinf, bs = 're')" else ""
   forms <- list(
     setting = paste("lost ~ s(elev_m, k = 6) + s(ldist, k = 6)", re),
     setting_plus_phenology = paste("lost ~ s(elev_m, k = 6) + s(ldist, k = 6) +",
@@ -342,13 +383,14 @@ if (sum(ew$lost) >= 20 && sum(ew$lost == 0) >= 20) {
 # ------------------------------------------------------------------ wells
 wpath <- file.path(opt$run, "wells_phenometrics.csv")
 if (file.exists(wpath)) {
-  w <- read.csv(wpath, colClasses = c(huc8 = "character"))
+  w <- read.csv(wpath, colClasses = c(huc8 = "character", river_id = "character"))
   if (!"huc8" %in% names(w)) {
     say("wells file has no huc8; rerun 03_extract.py with --huc8")
   } else {
-    w <- w %>% mutate(huc8 = gsub(" ", "0", sprintf("%08s", huc8)), huc6 = substr(huc8, 1, 6)) %>%
-      left_join(ctrl_table %>% distinct(huc8, ctrl_unit), by = "huc8") %>%
-      mutate(ctrl_unit = coalesce(ctrl_unit, huc6))
+    w <- w %>% mutate(huc8 = gsub(" ", "0", sprintf("%08s", huc8)), huc6 = substr(huc8, 1, 6),
+                      basin1 = if (opt$control_by == "channel") paste0("R", river_id) else huc8) %>%
+      left_join(ctrl_table %>% distinct(basin1, ctrl_unit), by = "basin1") %>%
+      mutate(ctrl_unit = coalesce(ctrl_unit, paste0("H6:", huc6)))
     wl <- to_long(w %>% select(-any_of(c("ccap_label")))) %>%
       left_join(ctrl_ref, by = c("ctrl_unit", "epoch"))
     for (m in DELTA) wl[[paste0("d_", m)]] <- wl[[m]] - wl[[paste0("ctrl_", m)]]
@@ -360,8 +402,9 @@ if (file.exists(wpath)) {
       ct <- suppressWarnings(cor.test(wl_last$sal_median[ok], wl_last[[m]][ok], method = "spearman"))
       data.frame(metric = m, n_wells = sum(ok), spearman_rho = unname(ct$estimate), p = ct$p.value)
     }))
-    write.csv(wl_last %>% select(any_of(c("well", "region", "huc8", "ctrl_unit", "sal_median",
-                                          "frac_gt2ppt", "elev_m", "dist_coast_m")),
+    write.csv(wl_last %>% select(any_of(c("well", "region", "huc8", "river_name", "ctrl_unit",
+                                          "sal_median", "frac_gt2ppt", "elev_m", "dist_coast_m",
+                                          "channel_km", "snap_m")),
                                  starts_with("d_"), any_of(DELTA)),
               file.path(opt$out, "wells_departures.csv"), row.names = FALSE)
     if (!is.null(cal) && nrow(cal)) {

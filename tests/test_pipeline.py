@@ -182,3 +182,24 @@ def test_sample_rasters_other_crs(tmp_path):
     e = ex.sample_rasters([str(tmp_path / "dem.tif")], np.asarray(x), np.asarray(y), groups)
     assert np.allclose(e[:3], (lons[:3] - lon0) * 100, atol=0.11)
     assert np.isnan(e[3])  # outside the raster
+
+
+def test_channel_distance_along_flowline():
+    import geopandas as gpd
+    from shapely.geometry import LineString, Point
+
+    from swirs import nhd
+
+    # flowline digitised upstream -> downstream (west -> east), 10 km long,
+    # whose downstream end is 3 km (PathLength) above a terminus 0.5 km from coast
+    fl = gpd.GeoDataFrame({"nhdplusid": [1], "pathlength": [3.0], "terminalpa": [7], "river_id": [7],
+                           "river_name": ["Test River"], "streamorde": [5], "totdasqkm": [100.0],
+                           "outlet_coast_km": [0.5]},
+                          geometry=[LineString([(0, 0), (10_000, 0)])], crs="EPSG:5070")
+    pts = gpd.GeoDataFrame(geometry=[Point(2_000, 300), Point(9_000, -100), Point(5_000, 9_000)],
+                           crs="EPSG:5070")
+    cd = nhd.channel_distance(pts, fl, max_snap_m=3000)
+    assert np.allclose(cd.channel_km.values[:2], [3 + 8 + 0.5, 3 + 1 + 0.5])
+    assert np.allclose(cd.snap_m.values[:2], [300, 100])
+    assert np.isnan(cd.channel_km.values[2])  # too far from any flowline
+    assert cd.river_name.iloc[0] == "Test River"

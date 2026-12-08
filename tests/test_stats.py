@@ -87,3 +87,30 @@ def test_river_controls_r(tmp_path):
     for f in ("gam_summaries.txt", "gam_d_p50.png", "hypothesis_support_by_huc2.png",
               "wells_salinity_vs_gs_ds.png"):
         assert (out / f).exists(), f
+
+
+@pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript not installed")
+def test_river_controls_channel_mode(tmp_path):
+    s = synth_samples(seed=5)
+    rng = np.random.default_rng(9)
+    # two river systems per HUC8; channel distance tracks elevation (exposure)
+    s["river_id"] = (s.huc8.astype(int) * 10 + (rng.random(len(s)) < 0.5)).astype(str)
+    s["river_name"] = "river " + s.river_id
+    s["channel_km"] = s.elev_m * 12 + rng.normal(0, 2, len(s)).clip(-1, None)
+    s["channel_km"] = s.channel_km.clip(0.2, None)
+    s["snap_m"] = rng.uniform(0, 2500, len(s))  # ~40% beyond the 1500 m default
+    s.to_csv(tmp_path / "cfs_samples.csv.gz", index=False)
+    r = subprocess.run(["Rscript", ROOT / "stats/04_river_controls.R", "--run", tmp_path,
+                        "--min-n", "10"], capture_output=True, text=True)
+    print(r.stdout[-3000:], r.stderr[-3000:])
+    assert r.returncode == 0
+    assert "channel mode" in r.stdout
+    ctrl = pd.read_csv(tmp_path / "stats/control_assignment.csv", dtype={"huc8": str})
+    assert (ctrl.threshold_units == "channel_km").all()
+    # rivers in the no-upland HUC8s (max channel_km ~ 22 < 25 km) fall back to HUC6
+    low = ctrl[ctrl.huc8.str.endswith("03")]
+    assert set(low.ctrl_scale) == {"HUC6"}
+    assert set(ctrl.loc[~ctrl.huc8.str.endswith("03"), "ctrl_scale"]) == {"river"}
+    sup = pd.read_csv(tmp_path / "stats/hypothesis_support_summary.csv").set_index("hypothesis")
+    for h in ("H1A", "H3A", "H3C"):
+        assert sup.loc[h, "pct_supported"] >= 75, (h, sup.loc[h].to_dict())
