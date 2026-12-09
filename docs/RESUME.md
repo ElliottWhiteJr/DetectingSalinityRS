@@ -171,5 +171,6 @@ Publish the HTML as an artifact. Print the PDF from the HTML with Playwright.
 ## Known issues and notes
 
 - About 3–9 Landsat band reads per tile still fail with a permanent 403, the same file each time. They are logged as `failed_reads` in `runs/v1/logs/task*.jsonl`. The losses are small; check the logs if a tile looks thin.
-- The step 03 sampling uses all tiles present in `runs/v1/tiles` that are listed in `tiles.csv`.
+- Step 03 samples tiles from `--tiles` (default: `tiles.csv` plus every `tiles_*.csv` in the run). Before 9 Dec 2026 it read `tiles.csv` only, which silently dropped the 21 upstream control tiles outside the coastal grid. Pass the 70-tile lists explicitly: `--tiles runs/v1/tiles.csv runs/v1/tiles_run2.csv`.
+- Louisiana/Texas river pairs: `pipeline/01c_coastal_rivers.py` finds rivers with exposed swamp, then `01b_upstream_tiles.py --wells runs/v1/tiles_lt_exposed_targets.csv --no-huc6 --per-group 3` picks their controls. NHDPlus HU4s 0807 0808 1203 are needed as well. The 55-tile list is `docs/run_inputs/tiles_lt.csv`.
 - Python packages cannot be installed in this environment without approval. Daymet (zarr) was replaced by nClimGrid-daily for that reason.

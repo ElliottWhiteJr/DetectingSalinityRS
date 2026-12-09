@@ -69,11 +69,14 @@ def extract_wells(run, wells_geojson, summary_csv, half=1):
     return df
 
 
-def sample_tiles(run, tiles_csv, n_per_tile, seed=0):
+def sample_tiles(run, tiles_csvs, n_per_tile, seed=0):
+    """Sample swamp pixels from every processed tile listed in any of tiles_csvs."""
     rng = np.random.default_rng(seed)
-    tiles = pd.read_csv(tiles_csv)
+    if isinstance(tiles_csvs, (str, Path)):
+        tiles_csvs = [tiles_csvs]
+    ids = list(dict.fromkeys(t for f in tiles_csvs for t in pd.read_csv(f).tile_id))
     parts = []
-    for tid in tiles.tile_id:
+    for tid in ids:
         t = Tile.from_id(tid)
         arr = read_epochs(run, t)
         if "cfs" not in arr or not any(c in arr for c in COLS):
@@ -196,6 +199,9 @@ def main():
     ap.add_argument("--shoreline", help="coastline lines (data/coastline_gulf_atlantic.gpkg)")
     ap.add_argument("--huc8", help="HUC8 polygons (data/wbd_hu8.gpkg)")
     ap.add_argument("--nhd", help="NHDPlus HR folder from 00_download_data.py (data/nhdplus)")
+    ap.add_argument("--tiles", nargs="+", default=None,
+                    help="tiles CSVs to sample (default: <run>/tiles.csv plus any <run>/tiles_*.csv); "
+                         "upstream control tiles lie outside the coastal grid, so list them here")
     ap.add_argument("--max-snap-m", type=float, default=3000.0,
                     help="max distance from a pixel to its flowline (default 3000 m)")
     a = ap.parse_args()
@@ -206,7 +212,10 @@ def main():
         wdf = add_covariates(wdf.dropna(subset=["x"]), a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m)
         wdf.to_csv(run / "wells_phenometrics.csv", index=False)
         print(f"wells -> {run / 'wells_phenometrics.csv'} ({len(wdf)} rows)")
-    s = sample_tiles(run, run / "tiles.csv", a.n_per_tile)
+    tl = a.tiles or [run / "tiles.csv"] + sorted(p for p in run.glob("tiles_*.csv")
+                                                 if not p.name.endswith((".scores.csv", "_targets.csv")))
+    print("tile lists: " + ", ".join(Path(f).name for f in tl))
+    s = sample_tiles(run, tl, a.n_per_tile)
     s = add_covariates(s, a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m)
     s.to_parquet(run / "cfs_samples.parquet", index=False)
     s.to_csv(run / "cfs_samples.csv.gz", index=False, float_format="%.5g")  # for R without arrow
