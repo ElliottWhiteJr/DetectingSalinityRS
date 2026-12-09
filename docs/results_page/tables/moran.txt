@@ -1,0 +1,2 @@
+Moran's I, residuals of d_p50 ~ log salinity (k = 3 neighbours): I = -0.052, p = 0.5
+Moran's I, log salinity: I = 0.355, p = 0.00422

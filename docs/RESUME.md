@@ -166,7 +166,7 @@ The sections already written are in `docs/results_page/`, and `ORDER.txt` gives 
 
 Publish the HTML as an artifact. Print the PDF from the HTML with Playwright.
 
-`docs/results_page/data/` keeps the summary tables behind the sections that are done: the token-fix comparison, the corrected calibration and the well-driver CCF, storm and cross-site results.
+`docs/results_page/tables/` keeps the summary tables behind the sections that are done: the token-fix comparison, the corrected calibration and the well-driver CCF, storm and cross-site results.
 
 ## Known issues and notes
 
