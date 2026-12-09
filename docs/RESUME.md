@@ -174,3 +174,22 @@ Publish the HTML as an artifact. Print the PDF from the HTML with Playwright.
 - Step 03 samples tiles from `--tiles` (default: `tiles.csv` plus every `tiles_*.csv` in the run). Before 9 Dec 2026 it read `tiles.csv` only, which silently dropped the 21 upstream control tiles outside the coastal grid. Pass the 70-tile lists explicitly: `--tiles runs/v1/tiles.csv runs/v1/tiles_run2.csv`.
 - Louisiana/Texas river pairs: `pipeline/01c_coastal_rivers.py` finds rivers with exposed swamp, then `01b_upstream_tiles.py --wells runs/v1/tiles_lt_exposed_targets.csv --no-huc6 --per-group 3` picks their controls. NHDPlus HU4s 0807 0808 1203 are needed as well. The 55-tile list is `docs/run_inputs/tiles_lt.csv`.
 - Python packages cannot be installed in this environment without approval. Daymet (zarr) was replaced by nClimGrid-daily for that reason.
+
+## Exposed zone from swamp loss (added 9 Dec 2026)
+
+Loss = C-CAP 1996 class 13 (PFO) that is another class in 2021; patches >= 4 px; patches within
+20 km of the coastline form the zone. Whole coast (7,004 tiles) takes about 55 minutes with
+3 workers and writes `runs/v1/exposed_zone/` (loss_patches.gpkg, zone/*.tif, zone_tiles.csv):
+
+```
+python3 -W ignore pipeline/01e_exposed_zone.py --tiles runs/v1/tiles_all.csv runs/v1/tiles_run2.csv runs/v1/tiles_lt.csv --ccap data/ccap/conus_1996_ccap_landcover_20200311.tif --ccap-later data/ccap/conus_2021_ccap_landcover_20241217.tif --coastline data/coastline_gulf_atlantic.gpkg --out runs/v1/exposed_zone --workers 3
+```
+
+After every step 03 run (03 rewrites the sample files), tag the samples and run step 04 in zone mode:
+
+```
+python3 -W ignore pipeline/03b_tag_exposed_zone.py --run runs/v1 --zone runs/v1/exposed_zone
+Rscript stats/04_river_controls.R --run runs/v1 --out runs/v1/stats_zone --control-by zone
+```
+
+`docs/run_inputs/post_zone.sh` does both after the post_lt chain.
