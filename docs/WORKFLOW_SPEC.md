@@ -119,6 +119,12 @@ salt-water edge (`salt_km` on each patch).
 ### 2.3 Exposed and control
 - Default (channel distance): exposed ≤ `exposed_max_km = 10`; control ≥ `ctrl_min_km = 25`
   and above the river's threshold; anything between is intermediate and excluded.
+- Controls must also be ≥ `ctrl_min_salt_km = 5` km in a straight line from the salt-water edge
+  (all modes, when samples carry `dist_salt_m`). Reason: a pixel snapped to a fresh, leveed main
+  stem gets a large channel distance even when it borders brackish marsh. In the seed-0 QC
+  review, 477 lower-Mississippi controls sat a median 0.26 km from the edge at about 88
+  channel-km (`docs/figures/qc04_review_map.png`). The rule removes about 920 candidates on
+  9 rivers; Southwest Pass is left without controls. Removed candidates are listed in `qc_04.json`.
 - Known failure: on large or dredged rivers salt reaches far upstream. Louisiana and Neches wells
   sit 48–71 km up and still show salinity, so distance-only controls there can be
   salt-affected.
@@ -283,7 +289,7 @@ The pipeline stops, with a message, if any gate fails. Gates are written by each
 | 01c / 01b | every sampled river has ≥ 1 exposed and ≥ 1 control tile |
 | 02 | every listed tile has all epochs; per tile, failed COG reads (403 etc.) < 5% of scenes; ≥ `min_obs` per epoch for ≥ 80% of PFO pixels |
 | 03 | **tile ids processed == union of the tile lists given** (the 9 Dec bug dropped 21 tiles); pixels per tile within 10% of `n_per_tile` |
-| 03 / 04 | rivers with `outlet_salt_km` > 2 km listed; wells with median salinity > 2 ppt never classed control; no region with wells and zero exposed pixels |
+| 03 / 04 | rivers with `outlet_salt_km` > 2 km listed; control candidates < 5 km straight-line from the salt edge removed and listed; wells with median salinity > 2 ppt never classed control; no region with wells and zero exposed pixels |
 | 04 | per river, exposed and control counts ≥ the §2.4 minimums; rivers that fail are listed, not silently dropped |
 | 05 | each analysable river's HUC8 has environment rows for every predictor |
 | model | convergence, no singular fit on the primary model; residual variogram range reported |

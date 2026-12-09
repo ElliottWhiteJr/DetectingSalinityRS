@@ -60,7 +60,7 @@ suppressPackageStartupMessages({
 parse_args <- function(argv) {
   opt <- list(run = NULL, out = NULL, control_by = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
               exposed_max_elev = 1.5, ctrl_min_km = 25, exposed_max_km = 10,
-              max_snap_m = 1500, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
+              max_snap_m = 1500, ctrl_min_salt_km = 5, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
   i <- 1
   while (i <= length(argv)) {
     key <- gsub("-", "_", sub("^--", "", argv[i]))
@@ -166,12 +166,19 @@ say("%d sample pixels in %d %s basins (%d HUC8s) after filtering", nrow(raw),
     n_distinct(raw$basin1), opt$control_by, n_distinct(raw$huc8))
 
 # ------------------------------------------------------------------ controls
+# Controls must also lie >= ctrl_min_salt_km in a straight line from the salt-water edge:
+# channel distance along a fresh, leveed main stem (e.g. the lower Mississippi) can be large
+# for backslope forest that borders brackish marsh (docs/figures/qc04_review_map.png).
+has_salt <- chan && "dist_salt_m" %in% names(raw)
+raw <- raw %>% mutate(far_salt = if (has_salt)
+  !is.finite(dist_salt_m) | dist_salt_m >= opt$ctrl_min_salt_km * 1000 else TRUE)
+if (has_salt) say("controls also >= %g km straight-line from the salt-water edge", opt$ctrl_min_salt_km)
 ctrl_flag <- function(px, level) {
   g <- px %>% group_by(.data[[level]])
   g <- if (chan) {
     # upstream reaches of the same river network
     g %>% mutate(thr = max(opt$ctrl_min_km, quantile(dmet, opt$ctrl_q, na.rm = TRUE)),
-                 flag = ccap_label == 0 & dmet >= thr &
+                 flag = ccap_label == 0 & dmet >= thr & far_salt &
                    (if (opt$control_by == "zone") far_loss else TRUE))
   } else {
     g %>% mutate(thr = max(opt$ctrl_min_elev, quantile(elev_m, opt$ctrl_q, na.rm = TRUE)),
@@ -498,6 +505,16 @@ if ("outlet_salt_km" %in% names(raw)) {
   qc$info$rivers_outlet_gt2km <- far
   if (nrow(far)) say("QC review: %d rivers end > 2 km from the salt-water edge (%d pixels); see qc_04.json",
                      nrow(far), sum(far$n))
+}
+if (has_salt) {
+  # pixels that would be controls by channel distance alone but sit near the salt-water edge
+  near <- raw %>% filter(ccap_label == 0, dmet >= opt$ctrl_min_km, !far_salt) %>%
+    group_by(river_id, river_name) %>%
+    summarise(n = n(), median_dmet = median(dmet), median_salt_km = median(dist_salt_m) / 1000,
+              .groups = "drop") %>% arrange(desc(n))
+  qc$info$controls_removed_near_salt_edge <- near
+  say("QC: %d channel-control candidates removed for lying < %g km from the salt-water edge (%d rivers)",
+      sum(near$n), opt$ctrl_min_salt_km, nrow(near))
 }
 for (f in qc$fail) say("QC FAIL: %s", f)
 if (!length(qc$fail)) say("QC: all gates passed")
