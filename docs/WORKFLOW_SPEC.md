@@ -361,6 +361,15 @@ monitoring networks below; conductance → salinity by PSS-78.
   Pacific stations are inventoried (`docs/figures/salinity_stations_pacific.png`; 5,091 stations
   in all 9 Pacific HU4s, WQP included) but not yet matched to rivers: the Pacific has no NHDPlus
   salt tables or sample tiles yet.
+- **Groundwater context** (`pipeline/01i_groundwater_salinity.py`; reported, not used to classify):
+  USGS wells (WQP providers=NWIS, siteType=Well; salinity, conductance, or chloride at the
+  seawater ratio, flagged) with full history, 1907–2023; 5,983 wells in the pilot HUC8s, 3,436
+  within 2 km of a sampled river, 1,139 ≤ 100 ft deep. Per river: shallow-well median / p90,
+  share ≥ 0.5 and ≥ 2 ppt, brackish-groundwater reach, pre-1990 vs 1990+ medians
+  (`docs/tables/salinity/river_groundwater.csv`, `docs/figures/salinity_groundwater_rivers.png`).
+  Pilot: brackish shallow groundwater beside Bayou Cutler (median 2.9 ppt; to 37 channel-km) and
+  Four Mile Cutoff (to 32 km); fresh beside the Neches, Suwannee and Weeks Bay. Most shallow-well
+  records are pre-1990, so this is historical context, not a current state.
 - Not used: NERRS SWMP (project decision); Washington Ecology EIM (form-only export, refuses
   scripted access); WQP for Atlantic HUC8s outside the pilot (fetched per sampled HUC8 at scale).
 - Pooling changes the pilot evidence little: 237 CRMS and 39 continuous stations land on the
