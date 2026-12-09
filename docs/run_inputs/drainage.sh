@@ -8,8 +8,8 @@
 #    evidence sensitivities (not_fresh, none)
 cd /home/user/detectingsalinityrs; L=runs/v1/sensitivity; F=runs/v1/drainage; mkdir -p $F
 : > $F/status
-[ -d $L ] && [ ! -d runs/v1/sensitivity_predrain ] && cp -r $L runs/v1/sensitivity_predrain
-cp runs/v1/stats/*.csv runs/v1/stats/qc_04.json $F/ 2>/dev/null; mkdir -p $F/before && mv $F/*.csv $F/qc_04.json $F/before/ 2>/dev/null
+[ -n "$STATS_ONLY" ] || [ -d $L ] && [ ! -d runs/v1/sensitivity_predrain ] && cp -r $L runs/v1/sensitivity_predrain
+if [ ! -d $F/before ]; then mkdir -p $F/before; cp runs/v1/stats/*.csv runs/v1/stats/qc_04.json $F/before/ 2>/dev/null; fi
 extract () {
   local s=$1; local R=runs/v1; [ $s -gt 0 ] && R=runs/v1_s$s
   python3 -W ignore pipeline/03_extract.py --run $R --seed $s --wells wells/out/wells.geojson \
@@ -20,11 +20,13 @@ extract () {
   python3 -W ignore pipeline/03b_tag_exposed_zone.py --run $R --zone runs/v1/exposed_zone > $F/tag_s$s.out 2>&1
   echo "tag s$s $?" >> $F/status
 }
+if [ -z "$STATS_ONLY" ]; then
 extract 0            # builds the catchment caches (data/nhdplus/catchment_<hu4>.parquet)
 extract 1 & extract 2 & wait
 python3 -W ignore pipeline/01g_salinity_evidence.py --samples runs/v1/cfs_samples.parquet \
   runs/v1_s1/cfs_samples.parquet runs/v1_s2/cfs_samples.parquet --nhd data/nhdplus --out data/salinity \
   > $F/01g.out 2>&1; echo "01g $?" >> $F/status
+fi   # STATS_ONLY=1 reruns the grid and main stats on the existing samples and evidence
 grid () {
   local s=$1; local k=$((s + 1)); local R=runs/v1; [ $s -gt 0 ] && R=runs/v1_s$s
   run_cfg () {

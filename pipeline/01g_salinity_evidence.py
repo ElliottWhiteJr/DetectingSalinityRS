@@ -129,6 +129,8 @@ def main():
     ap.add_argument("--exposed-km", type=float, default=10.0)
     ap.add_argument("--margin-km", type=float, default=5.0)
     ap.add_argument("--min-obs", type=int, default=3, help="results needed to summarise a station")
+    ap.add_argument("--reach-min-obs", type=int, default=10,
+                    help="results a station needs to extend or stop the measured salt reach")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -167,6 +169,14 @@ def main():
             "HUCEightDigitCode", "LatitudeMeasure", "LongitudeMeasure", "ProviderName"]
     st = st.join(sit[[k for k in keep if k in sit]].set_index("MonitoringLocationIdentifier"), how="left")
     st = st.dropna(subset=["LatitudeMeasure", "LongitudeMeasure"])
+    # channel surface water only: wells, springs, lakes and reservoirs measure groundwater or
+    # standing water whose conductance says nothing about tidal salt in the channel
+    typ = st.MonitoringLocationTypeName.fillna("")
+    surf = typ.str.match(r"(River|Stream|Estuary|Canal|Other-Surface Water|Ocean)", case=False) & \
+        ~typ.str.contains("BEACH", case=False)
+    print(f"{surf.sum()} of {len(st)} stations are channel/estuary surface water "
+          f"(dropped: {typ[~surf].value_counts().head(6).to_dict()})", flush=True)
+    st = st[surf]
     g = gpd.GeoDataFrame(st, geometry=gpd.points_from_xy(st.LongitudeMeasure, st.LatitudeMeasure),
                          crs="EPSG:4269").to_crs(CRS)
     g["huc8"] = g.HUCEightDigitCode.astype(str).str.zfill(8)
@@ -193,8 +203,17 @@ def main():
     rows = []
     for rid, r in rivers.iterrows():
         o = on[on.river_id == rid]
-        salty = o[o.sal_p90 >= a.fresh_ppt]
-        brack = o[o.sal_median >= a.brackish_ppt]
+        # measured salt reach: walk upstream from the edge over well-sampled stations and stop
+        # at two consecutive fresh ones (one fresh side channel near the mouth does not end it),
+        # so isolated salty readings far upstream (effluent, irrigation return) do not extend it
+        o = o.sort_values("channel_km")
+        w = o[o.n >= a.reach_min_obs]
+        fr = (w.sal_p90 < a.fresh_ppt).values
+        two = np.flatnonzero(fr & np.append(fr[1:], True))
+        fresh_wall = w.channel_km.values[two[0]] if len(two) else np.inf
+        below = o[o.channel_km < fresh_wall]
+        salty = below[(below.sal_p90 >= a.fresh_ppt) & (below.n >= a.reach_min_obs)]
+        brack = below[(below.sal_median >= a.brackish_ppt) & (below.n >= a.reach_min_obs)]
         exp = o[o.channel_km <= a.exposed_km]
         ev = ("substantiated" if (exp.sal_p90 >= a.fresh_ppt).any() else
               "fresh_measured" if len(exp) else "no_data")
