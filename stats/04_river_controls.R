@@ -147,7 +147,7 @@ ctrl_flag <- function(px, level) {
     # upstream reaches of the same river network
     g %>% mutate(thr = max(opt$ctrl_min_km, quantile(dmet, opt$ctrl_q, na.rm = TRUE)),
                  flag = ccap_label == 0 & dmet >= thr &
-                   (opt$control_by != "zone" | far_loss))
+                   (if (opt$control_by == "zone") far_loss else TRUE))
   } else {
     g %>% mutate(thr = max(opt$ctrl_min_elev, quantile(elev_m, opt$ctrl_q, na.rm = TRUE)),
                  flag = ccap_label == 0 & elev_m >= thr &
