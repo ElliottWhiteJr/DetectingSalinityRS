@@ -133,6 +133,11 @@ def main():
     ap.add_argument("--exposed-km", type=float, default=10.0)
     ap.add_argument("--margin-km", type=float, default=5.0)
     ap.add_argument("--min-obs", type=int, default=3, help="results needed to summarise a station")
+    ap.add_argument("--sources", default="data/salinity/sources",
+                    help="station summaries from pipeline/01h_salinity_sources.py (CRMS, CO-OPS, NWIS daily "
+                         "values, TWDB, CDEC, CEDEN, ERDDAP) pooled with WQP; '' to use WQP only. Porewater "
+                         "files (*_porewater.csv) are not used for channel evidence")
+    ap.add_argument("--huc8-gpkg", default="data/wbd_hu8.gpkg")
     ap.add_argument("--reach-min-obs", type=int, default=10,
                     help="results a station needs to extend or stop the measured salt reach")
     a = ap.parse_args()
@@ -172,6 +177,19 @@ def main():
     keep = ["MonitoringLocationIdentifier", "MonitoringLocationName", "MonitoringLocationTypeName",
             "HUCEightDigitCode", "LatitudeMeasure", "LongitudeMeasure", "ProviderName"]
     st = st.join(sit[[k for k in keep if k in sit]].set_index("MonitoringLocationIdentifier"), how="left")
+    st["ProviderName"] = st.get("ProviderName", "WQP")
+    st["kind"], st["medium"] = "discrete", "surface"
+    # other sources (01h): daily means for continuous records, so n counts days
+    if a.sources and Path(a.sources).is_dir():
+        ex = [pd.read_csv(f) for f in sorted(Path(a.sources).glob("*.csv")) if "porewater" not in f.name]
+        ex = [e for e in ex if len(e)]
+        if ex:
+            ex = pd.concat(ex, ignore_index=True).set_index("MonitoringLocationIdentifier")
+            ex = ex[~ex.index.isin(st.index)]
+            print("other sources: " + ", ".join(f"{k} {v}" for k, v in ex.ProviderName.value_counts().items()),
+                  flush=True)
+            st = pd.concat([st, ex])
+    st = st[st.n >= a.min_obs]
     st = st.dropna(subset=["LatitudeMeasure", "LongitudeMeasure"])
     # channel surface water only: wells, springs, lakes and reservoirs measure groundwater or
     # standing water whose conductance says nothing about tidal salt in the channel
@@ -183,7 +201,15 @@ def main():
     st = st[surf]
     g = gpd.GeoDataFrame(st, geometry=gpd.points_from_xy(st.LongitudeMeasure, st.LatitudeMeasure),
                          crs="EPSG:4269").to_crs(CRS)
-    g["huc8"] = g.HUCEightDigitCode.astype(str).str.zfill(8)
+    g["huc8"] = g.HUCEightDigitCode.astype("string").str.replace(r"\.0$", "", regex=True).str.zfill(8)
+    miss = g.huc8.isna() | ~g.huc8.str.fullmatch(r"\d{8}").fillna(False)
+    if miss.any():  # sources without a HUC code: spatial join to WBD HUC8
+        hu = gpd.read_file(a.huc8_gpkg).to_crs(CRS)
+        hc = next(c for c in hu.columns if c.lower() == "huc8")
+        j = gpd.sjoin(g.loc[miss, ["geometry"]], hu[[hc, "geometry"]], how="left", predicate="within")
+        j = j[~j.index.duplicated()]
+        g.loc[miss, "huc8"] = j[hc].astype("string").values
+    g = g.dropna(subset=["huc8"])
 
     # station channel distance to the salt-water edge (nearest network flowline)
     parts = []

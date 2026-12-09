@@ -21,7 +21,10 @@ Sources:
   nerrs    NERRS System-Wide Monitoring Program water-quality sondes, NCEI archive (yearly CSV)
   twdb     Texas Water Development Board coastal datasondes (waterdatafortexas.org/coastal API)
   cdec     California DWR CDEC electrical-conductivity sensors (cdec.water.ca.gov)
-  erddap   IOOS regional ERDDAP servers (CeNCOOS, SCCOOS, NANOOS): salinity time series
+  ceden    California Environmental Data Exchange Network water chemistry (data.ca.gov CKAN
+           datastore): salinity and specific conductivity, discrete
+  erddap   IOOS regional ERDDAP servers (CeNCOOS, SCCOOS, NANOOS): fixed-station salinity
+           time series, daily means computed by the server (orderByMean)
 """
 import argparse
 import io
@@ -289,9 +292,206 @@ def nwis(a):
     write(summarise(daily, meta, "continuous", "surface"), "nwis")
 
 
+# ------------------------------------------------------------------ TWDB coastal datasondes
+TWDB = "https://waterdatafortexas.org/coastal/api"
+
+
+def twdb(a):
+    d = ROOT / "data/salinity/twdb"
+    d.mkdir(parents=True, exist_ok=True)
+    sts = get(f"{TWDB}/stations", {"output_format": "json"}).json()
+    daily, meta = [], {}
+    for st in sts:
+        code = st["station_code"]
+        cache = d / f"{code}.csv"
+        if not cache.exists():
+            try:
+                r = get(f"{TWDB}/stations/{code}/data/seawater_salinity",
+                        dict(start_date=a.start, end_date=str(pd.Timestamp.today().date()), binning="day",
+                             output_format="csv"), tries=2, timeout=300)
+                txt = "\n".join(l for l in r.text.splitlines() if not l.startswith("#"))
+                x = pd.read_csv(io.StringIO(txt)) if txt.strip() else pd.DataFrame(columns=["datetime", "value"])
+            except Exception as e:
+                print(f"  {code}: {e!r}", flush=True)
+                x = pd.DataFrame(columns=["datetime", "value"])
+            x.to_csv(cache, index=False)
+        x = pd.read_csv(cache)
+        if not len(x):
+            continue
+        sid = f"TWDB-{code}"
+        daily.append(pd.DataFrame({"sid": sid, "date": x.datetime.astype(str).str[:10],
+                                   "sal": pd.to_numeric(x.value, errors="coerce")}))
+        lon, lat = st["coordinates"]
+        meta[sid] = dict(MonitoringLocationName=st.get("description") or code, LatitudeMeasure=lat,
+                         LongitudeMeasure=lon, MonitoringLocationTypeName="Estuary",
+                         org=(st.get("agency") or {}).get("abbreviation", "TWDB"),
+                         ProviderName="TWDB Water Data for Texas (coastal)")
+    print(f"TWDB: {len(daily)} of {len(sts)} stations with salinity", flush=True)
+    write(summarise(pd.concat(daily), pd.DataFrame.from_dict(meta, orient="index"), "continuous", "surface"),
+          "twdb")
+
+
+# ------------------------------------------------------------------ CDEC (California DWR)
+CDEC = "https://cdec.water.ca.gov/dynamicapp"
+
+
+def cdec(a):
+    import concurrent.futures as cf
+    d = ROOT / "data/salinity/cdec"
+    d.mkdir(parents=True, exist_ok=True)
+    html = get(f"{CDEC}/staSearch", dict(sensor_chk="on", sensor="100", elev1="-5", elev2="50",
+                                         display="sta")).text
+    st = pd.read_html(io.StringIO(html))[0]
+    st = st[[in_box(x, y, (BOX_PAC,)) for x, y in zip(st.Longitude, st.Latitude)]]
+    print(f"CDEC: {len(st)} EC stations below 50 ft in the Pacific frame", flush=True)
+
+    def fetch(sid):
+        cache = d / f"{sid}.csv"
+        if cache.exists():
+            return pd.read_csv(cache)
+        parts = []
+        for dur in ("D", "H", "E"):  # daily if the station has it, else hourly / event -> daily mean
+            try:
+                r = get(f"{CDEC}/req/CSVDataServlet", dict(Stations=sid, SensorNums="100", dur_code=dur,
+                        Start=a.start, End=str(pd.Timestamp.today().date())), tries=2, timeout=600)
+                x = pd.read_csv(io.StringIO(r.text))
+            except Exception:
+                continue
+            if len(x) and pd.to_numeric(x.VALUE, errors="coerce").notna().any():
+                x["date"] = pd.to_datetime(x["DATE TIME"].astype(str).str[:8], format="%Y%m%d", errors="coerce")
+                x["ec"] = pd.to_numeric(x.VALUE, errors="coerce")
+                x.loc[x.UNITS.astype(str).str.lower().str.contains("ms"), "ec"] *= 1000
+                parts.append(x.groupby("date").ec.mean().reset_index())
+                break
+        y = parts[0] if parts else pd.DataFrame(columns=["date", "ec"])
+        y.to_csv(cache, index=False)
+        return y
+    with cf.ThreadPoolExecutor(4) as ex:
+        res = dict(zip(st.ID, ex.map(fetch, st.ID)))
+    daily = []
+    for sid, y in res.items():
+        if len(y):
+            daily.append(pd.DataFrame({"sid": f"CDEC-{sid}", "date": y.date.astype(str).str[:10],
+                                       "sal": pss78(pd.to_numeric(y.ec, errors="coerce"))}))
+    m = st.assign(sid="CDEC-" + st.ID).set_index("sid")
+    meta = pd.DataFrame({"MonitoringLocationName": m["Station Name"], "LatitudeMeasure": m.Latitude,
+                         "LongitudeMeasure": m.Longitude, "MonitoringLocationTypeName": "River/Stream",
+                         "org": m.Operator, "ProviderName": "CDEC (California DWR)"})
+    write(summarise(pd.concat(daily), meta, "continuous", "surface"), "cdec")
+
+
+# ------------------------------------------------------------------ CEDEN (California Water Boards)
+CKAN = "https://data.ca.gov/api/3/action"
+CEDEN_ANALYTES = ["Salinity, Total", "Salinity", "SpecificConductivity, Total", "SpecificConductivity"]
+
+
+def ceden(a):
+    d = ROOT / "data/salinity/ceden"
+    d.mkdir(parents=True, exist_ok=True)
+    pk = get(f"{CKAN}/package_show", {"id": "surface-water-chemistry-results"}).json()["result"]
+    res = [r for r in pk["resources"] if r.get("datastore_active") and "CEDEN Water Chemistry Data" in r["name"]
+           and "Zipped" not in r["name"] and "Parquet" not in r["name"]]
+    rows = []
+    for r in res:
+        cache = d / f"{r['id']}.csv"
+        if not cache.exists():
+            got = []
+            for an in CEDEN_ANALYTES:
+                off = 0
+                while True:
+                    j = get(f"{CKAN}/datastore_search", {"resource_id": r["id"], "filters": json.dumps({"Analyte": an}),
+                            "limit": 32000, "offset": off,
+                            "fields": "StationCode,StationName,SampleDate,Analyte,Unit,Result,Latitude,Longitude,MatrixName,SampleAgency"},
+                            timeout=600).json()["result"]
+                    got += j["records"]
+                    off += 32000
+                    if off >= j.get("total", 0):
+                        break
+            pd.DataFrame(got).to_csv(cache, index=False)
+            print(f"  {r['name']}: {len(got):,} results", flush=True)
+        x = pd.read_csv(cache, low_memory=False)
+        if len(x):
+            rows.append(x)
+    x = pd.concat(rows, ignore_index=True)
+    x = x[x.MatrixName.astype(str).str.lower().str.contains("samplewater")]
+    x = x[[in_box(lo, la, (BOX_PAC,)) for lo, la in zip(x.Longitude, x.Latitude)]]
+    v = pd.to_numeric(x.Result, errors="coerce")
+    u = x.Unit.astype(str).str.lower()
+    sal = pd.Series(np.nan, index=x.index)
+    m = x.Analyte.str.startswith("Salinity") & u.isin(["ppt", "psu", "ppth", "g/kg"])
+    sal[m] = v[m]
+    for unit, f in (("us/cm", 1.0), ("umhos/cm", 1.0), ("ms/cm", 1000.0), ("mmhos/cm", 1000.0)):
+        mm = x.Analyte.str.startswith("Specific") & (u == unit)
+        sal[mm] = pss78(v[mm] * f)
+    daily = pd.DataFrame({"sid": "CEDEN-" + x.StationCode.astype(str), "date": x.SampleDate.astype(str).str[:10],
+                          "sal": sal}).groupby(["sid", "date"]).sal.mean().reset_index()
+    md = x.assign(sid="CEDEN-" + x.StationCode.astype(str)).drop_duplicates("sid").set_index("sid")
+    meta = pd.DataFrame({"MonitoringLocationName": md.StationName, "LatitudeMeasure": md.Latitude,
+                         "LongitudeMeasure": md.Longitude, "MonitoringLocationTypeName": "River/Stream",
+                         "org": md.SampleAgency, "ProviderName": "CEDEN (California Water Boards)"})
+    write(summarise(daily, meta, "discrete", "surface"), "ceden")
+
+
+# ------------------------------------------------------------------ IOOS regional ERDDAP
+ERDDAPS = ["https://erddap.cencoos.org/erddap", "https://erddap.sccoos.org/erddap", "https://erddap.nanoos.org/erddap"]
+
+
+def erddap(a):
+    d = ROOT / "data/salinity/erddap"
+    d.mkdir(parents=True, exist_ok=True)
+    daily, meta = [], {}
+    for base in ERDDAPS:
+        try:
+            ls = pd.read_csv(io.StringIO(get(f"{base}/search/advanced.csv",
+                             dict(searchFor="salinity", protocol="tabledap", page=1, itemsPerPage=5000),
+                             tries=2).text))
+        except Exception as e:
+            print(f"  {base}: {e!r}", flush=True)
+            continue
+        ids = ls["Dataset ID"].dropna().unique()
+        print(f"{base}: {len(ids)} tabledap datasets mention salinity", flush=True)
+        for ds in ids:
+            sid = f"ERDDAP-{base.split('//')[1].split('.')[1]}-{ds}"
+            cache = d / f"{sid}.csv"
+            if not cache.exists():
+                try:
+                    info = pd.read_csv(io.StringIO(get(f"{base}/info/{ds}/index.csv", tries=2).text))
+                    var = info[(info["Row Type"] == "variable")]["Variable Name"]
+                    attrs = info[(info["Attribute Name"] == "standard_name")]
+                    sv = attrs[attrs.Value.astype(str).str.contains("salinity") &
+                               ~attrs.Value.astype(str).str.contains("qc|flag|quality", case=False)]["Variable Name"]
+                    sv = [v for v in sv if v in set(var)]
+                    if not sv or not {"time", "latitude", "longitude"} <= set(var):
+                        pd.DataFrame(columns=["date", "sal", "lat", "lon"]).to_csv(cache, index=False)
+                        continue
+                    q = f"time,latitude,longitude,{sv[0]}&time>={a.start}T00:00:00Z" \
+                        f"&orderByMean(%22time/1day%22)"
+                    x = pd.read_csv(io.StringIO(get(f"{base}/tabledap/{ds}.csv?{q}", tries=2, timeout=900).text),
+                                    skiprows=[1])
+                    x.columns = ["time", "lat", "lon", "sal"]
+                    x["date"] = x.time.astype(str).str[:10]
+                    x[["date", "sal", "lat", "lon"]].to_csv(cache, index=False)
+                except Exception as e:
+                    print(f"  {ds}: {e!r}"[:200], flush=True)
+                    pd.DataFrame(columns=["date", "sal", "lat", "lon"]).to_csv(cache, index=False)
+                    continue
+            x = pd.read_csv(cache)
+            if not len(x) or x.lat.std() > 0.05 or x.lon.std() > 0.05:   # fixed stations only
+                continue
+            if not in_box(x.lon.median(), x.lat.median(), (BOX_PAC,)):
+                continue
+            daily.append(pd.DataFrame({"sid": sid, "date": x.date, "sal": pd.to_numeric(x.sal, errors="coerce")}))
+            t = ls.set_index("Dataset ID").Title.get(ds, ds)
+            meta[sid] = dict(MonitoringLocationName=t, LatitudeMeasure=x.lat.median(), LongitudeMeasure=x.lon.median(),
+                             MonitoringLocationTypeName="Estuary", org=ls.set_index("Dataset ID").Institution.get(ds, ""),
+                             ProviderName=f"IOOS ERDDAP ({base.split('//')[1]})")
+    write(summarise(pd.concat(daily), pd.DataFrame.from_dict(meta, orient="index"), "continuous", "surface"),
+          "erddap")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("sources", nargs="+", choices=["crms", "coops", "nwis", "nerrs", "twdb", "cdec", "erddap"])
+    ap.add_argument("sources", nargs="+", choices=["crms", "coops", "nwis", "nerrs", "twdb", "cdec", "ceden", "erddap"])
     ap.add_argument("--start", default="1990-01-01")
     a = ap.parse_args()
     for s in a.sources:
