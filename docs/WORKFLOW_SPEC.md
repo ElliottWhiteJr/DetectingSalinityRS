@@ -63,6 +63,48 @@ forest plot instead.
   the flowline path length to the coastal outlet (`pathlength + outlet_coast_km`).
 - **Inconsistency to fix:** step 03 snaps within 3000 m, while 01c and 04 use 1500 m. Proposed: 1500 m everywhere.
 
+**Systematic error found 9 Dec 2026: "coast" is the open-ocean shoreline, not the salt-water
+edge.** `data/coastline_gulf_atlantic.gpkg` is the TIGER L4150 coastline, which follows the open
+Gulf/Atlantic shore and leaves out bays, sounds, coastal lakes and estuaries. NHDPlus networks end
+where rivers enter those water bodies, and `channel_km` then adds the straight line from that
+terminus to the open shore (`outlet_coast_km`). Florida's Big Bend rivers end on the open shore
+(outlet 0.6 km), so the rule works there. The Neches ends in Sabine Lake (outlet 28 km) and the
+Barataria swamps drain to Lake Salvador / Barataria Bay (outlet 37.5 km). So wells with 4 ppt
+porewater sit at a "channel distance" of 66–71 km, and no swamp on those rivers can be exposed
+(map: `docs/figures/salt_edge_la_tx.png`).
+
+The same geometry is common along the whole study coast. At tile resolution (approximate),
+14% of 1996 swamp lies within 10 km of the open coastline, but 46% lies within 5 km of 1996
+estuarine wetland or aquatic bed (C-CAP 16–18, 23). About 32% of all swamp is more than 10 km
+from the open coastline yet within 5 km of estuarine habitat:
+
+| Region | 1996 PFO (km²) | ≤ 10 km of open coastline | ≤ 5 km of estuarine habitat | > 10 km from coastline but ≤ 5 km of estuarine |
+|---|---|---|---|---|
+| Texas Gulf | 3,238 | 4% | 35% | 31% |
+| Lower Mississippi (LA) | 5,196 | 6% | 42% | 36% |
+| Gulf FL–AL–MS | 11,523 | 16% | 39% | 23% |
+| South Atlantic (FL–NC) | 31,014 | 11% | 41% | 30% |
+| Mid-Atlantic | 8,660 | 28% | 79% | 51% |
+| New England | 5,237 | 19% | 47% | 27% |
+
+Left as is, the full-coast run would class the swamp behind barrier islands and around estuaries
+(Albemarle–Pamlico, Chesapeake, Mobile Bay, the Texas bays, the Louisiana deltaic plain) as
+intermediate or control, which is where saltwater intrusion is best documented.
+
+**Fix (proposed, before scaling):**
+1. **Salt-water edge** replaces the coastline as the reference: open-ocean coastline ∪ C-CAP
+   **1996** estuarine classes (16 forested, 17 scrub-shrub, 18 emergent, 23 aquatic bed). C-CAP's
+   estuarine classes follow Cowardin (ocean-derived salinity > 0.5 ppt), so the edge is defined by
+   salinity, and the 1996 baseline keeps it independent of the 1996–2021 outcome. Open water
+   (class 21) is not split by salinity, so it is used only where it touches estuarine classes.
+2. **Channel distance to the salt-water edge**: along the NHDPlus network from the pixel's flowline
+   downstream to the first flowline that touches the edge (`channel_salt_km`), replacing
+   `pathlength + outlet_coast_km`. Needs the NHDPlus `HydroSeq`/`DnHydroSeq` columns.
+3. Keep `outlet_coast_km` and add `outlet_salt_km` (terminus to edge) as diagnostics.
+4. **QC gates** (§7): any river with `outlet_salt_km` > 2 km is listed for review. Every well with
+   median salinity > 2 ppt must be exposed or intermediate, never control. Any region with wells and
+   no exposed pixels stops the run.
+
 ### 2.3 Exposed and control
 - Default (channel distance): exposed ≤ `exposed_max_km = 10`; control ≥ `ctrl_min_km = 25`
   and above the river's threshold; anything between is intermediate and excluded.
@@ -230,6 +272,7 @@ The pipeline stops, with a message, if any gate fails. Gates are written by each
 | 01c / 01b | every sampled river has ≥ 1 exposed and ≥ 1 control tile |
 | 02 | every listed tile has all epochs; per tile, failed COG reads (403 etc.) < 5% of scenes; ≥ `min_obs` per epoch for ≥ 80% of PFO pixels |
 | 03 | **tile ids processed == union of the tile lists given** (the 9 Dec bug dropped 21 tiles); pixels per tile within 10% of `n_per_tile` |
+| 03 / 04 | rivers with `outlet_salt_km` > 2 km listed; wells with median salinity > 2 ppt never classed control; no region with wells and zero exposed pixels |
 | 04 | per river, exposed and control counts ≥ the §2.4 minimums; rivers that fail are listed, not silently dropped |
 | 05 | each analysable river's HUC8 has environment rows for every predictor |
 | model | convergence, no singular fit on the primary model; residual variogram range reported |
