@@ -19,7 +19,7 @@ Example:
   python3 pipeline/01a_coastal_watersheds.py --huc8 data/wbd_hu8.gpkg \\
       --coastline data/coastline_conus.gpkg --salt-edge data/salt_edge \\
       --tiles runs/v1/tiles_all.csv runs/pacific/tiles.csv \\
-      --pilot-tiles runs/v1/tiles.csv runs/v1/tiles_run2.csv runs/v1/tiles_lt.csv \\
+      --pilot-tiles runs/v1/tiles_processed.csv \\
       --nhd data/nhdplus --out data/coastal_watersheds
 """
 import argparse

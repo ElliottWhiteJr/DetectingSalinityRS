@@ -70,7 +70,7 @@ def main():
     leg = [Patch(fc=c, alpha=0.45, ec="white", label=f"{k} ({(h4.coast == k).sum()} HU4s)") for k, c in COAST.items()]
     leg += [Patch(fc="none", ec=INK2, hatch="////", label="NHDPlus channel tables to the salt-water edge built"),
             Patch(fc="none", ec=INK, lw=1.6, label="pilot: Landsat tiles processed")]
-    axA.legend(handles=leg, loc="lower left", bbox_to_anchor=(0.0, 0.02), fontsize=9, frameon=False)
+    axA.legend(handles=leg, loc="center", bbox_to_anchor=(0.45, 0.5), fontsize=9.5, frameon=False)
 
     # B: HUC8 PFO
     base(axB, st)
@@ -101,6 +101,7 @@ def main():
     axC.set_yticks(y, s.index, fontsize=9, color=INK)
     axC.set_xlim(0, s.pfo.max() * 1.9)
     axC.tick_params(axis="x", labelsize=7, colors=INK2)
+    axC.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
     axC.set_xlabel("1996 PFO in candidate tiles (km²)", fontsize=8, color=INK2)
     for sp in ("top", "right"):
         axC.spines[sp].set_visible(False)

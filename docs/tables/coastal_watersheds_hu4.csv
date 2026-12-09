@@ -1,0 +1,54 @@
+hu4,hu2,coast,n_coastal_hu8,pfo1996_km2,n_cand_tiles,salt_edge_cells,nhdplus,salt_tables,n_pilot_tiles,status
+0102,01,Atlantic,1,273.0,45,292,False,False,0,frame only
+0103,01,Atlantic,1,400.0,53,92,False,False,0,frame only
+0104,01,Atlantic,1,113.0,25,162,False,False,0,frame only
+0105,01,Atlantic,4,1260.0,279,15558,False,False,0,frame only
+0106,01,Atlantic,3,833.0,147,4400,False,False,0,frame only
+0107,01,Atlantic,2,274.0,53,361,False,False,0,frame only
+0108,01,Atlantic,2,143.0,36,461,False,False,0,frame only
+0109,01,Atlantic,4,1048.0,219,18011,False,False,0,frame only
+0110,01,Atlantic,5,436.0,111,2280,False,False,0,frame only
+0202,02,Atlantic,1,24.0,10,462,False,False,0,frame only
+0203,02,Atlantic,8,862.0,264,15701,False,False,0,frame only
+0204,02,Atlantic,12,3009.0,361,46824,False,False,0,frame only
+0205,02,Atlantic,1,21.0,49,19,False,False,0,frame only
+0206,02,Atlantic,6,984.0,242,15362,False,False,0,frame only
+0207,02,Atlantic,2,528.0,130,4176,False,False,0,frame only
+0208,02,Atlantic,12,3121.0,368,30816,False,False,0,frame only
+0301,03,Atlantic,2,2393.0,145,11293,False,False,0,frame only
+0302,03,Atlantic,5,1942.0,183,25687,False,False,0,frame only
+0303,03,Atlantic,1,376.0,29,1406,False,False,0,frame only
+0304,03,Atlantic,2,627.0,48,4137,False,False,0,frame only
+0305,03,Atlantic,8,3038.0,203,36491,False,False,0,frame only
+0306,03,Atlantic,3,1564.0,119,27158,False,False,0,frame only
+0307,03,Atlantic,5,2044.0,146,20393,False,False,0,frame only
+0308,03,Atlantic,4,2209.0,215,20318,False,False,0,frame only
+0309,03,Gulf,5,3698.0,472,91927,False,False,0,frame only
+0310,03,Gulf,10,3113.0,325,24789,False,False,0,frame only
+0311,03,Gulf,5,3067.0,207,10627,True,True,33,pilot (Landsat tiles)
+0312,03,Gulf,2,1429.0,86,3649,True,True,1,pilot (Landsat tiles)
+0313,03,Gulf,3,1839.0,71,3908,False,False,0,frame only
+0314,03,Gulf,9,3065.0,293,9704,False,False,0,frame only
+0316,03,Gulf,2,934.0,73,4087,False,False,0,frame only
+0317,03,Gulf,3,1808.0,145,9205,False,False,0,frame only
+0318,03,Gulf,1,644.0,32,2277,False,False,0,frame only
+0807,08,Gulf,3,86.0,5,2000,True,True,0,channel tables built
+0808,08,Gulf,6,2919.0,260,53902,True,True,27,pilot (Landsat tiles)
+0809,08,Gulf,6,1959.0,213,124070,True,True,27,pilot (Landsat tiles)
+1201,12,Gulf,1,284.0,18,4506,True,True,0,channel tables built
+1202,12,Gulf,1,263.0,12,262,True,True,7,pilot (Landsat tiles)
+1203,12,Gulf,1,628.0,29,679,True,True,0,channel tables built
+1204,12,Gulf,8,780.0,202,28655,True,True,18,pilot (Landsat tiles)
+1207,12,Gulf,1,168.0,13,65,False,False,0,frame only
+1209,12,Gulf,3,369.0,49,7980,False,False,0,frame only
+1210,12,Gulf,11,195.0,143,21788,False,False,0,frame only
+1211,12,Gulf,8,45.0,179,12011,False,False,0,frame only
+1708,17,Pacific,2,88.0,58,1589,False,False,0,frame only
+1710,17,Pacific,18,527.0,613,10441,False,False,0,frame only
+1711,17,Pacific,14,337.0,419,12178,False,False,0,frame only
+1801,18,Pacific,8,67.0,263,4372,False,False,0,frame only
+1802,18,Pacific,1,0.0,0,244,False,False,0,frame only
+1804,18,Pacific,1,0.0,1,85,False,False,0,frame only
+1805,18,Pacific,6,25.0,159,11425,False,False,0,frame only
+1806,18,Pacific,9,64.0,317,6459,False,False,0,frame only
+1807,18,Pacific,15,61.0,322,4871,False,False,0,frame only

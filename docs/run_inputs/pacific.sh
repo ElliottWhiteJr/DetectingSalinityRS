@@ -14,7 +14,7 @@ python3 -W ignore pipeline/01e_exposed_zone.py --tiles $L/tiles.csv --ccap $C96 
   > $L/zone.out 2>&1; echo "zone $?" >> $L/status
 python3 -W ignore pipeline/01a_coastal_watersheds.py --huc8 data/wbd_hu8.gpkg --coastline data/coastline_conus.gpkg \
   --salt-edge data/salt_edge --tiles runs/v1/tiles_all.csv $L/tiles.csv \
-  --pilot-tiles runs/v1/tiles.csv runs/v1/tiles_run2.csv runs/v1/tiles_lt.csv \
+  --pilot-tiles runs/v1/tiles_processed.csv \
   --nhd data/nhdplus --out data/coastal_watersheds > $L/watersheds.out 2>&1; echo "watersheds $?" >> $L/status
 python3 -W ignore pipeline/figure_watersheds.py --ws data/coastal_watersheds.gpkg \
   --out docs/figures/coastal_watersheds.png > $L/map.out 2>&1; echo "map $?" >> $L/status

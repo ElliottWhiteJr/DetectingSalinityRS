@@ -1,0 +1,259 @@
+huc8,name,states,areasqkm,hu4,hu2,coast,coast_dist_km,coastal,touches_coastline,salt_edge_cells,n_cand_tiles,pfo1996_km2,n_pilot_tiles
+01050001,Saint Croix River,"CN,ME",4261.7,0105,01,Atlantic,81.5,True,False,226,11,52.5,0
+01080205,Outlet Connecticut River,"CT,MA",2809.09,0108,01,Atlantic,53.3,True,True,457,32,130.6,0
+01100004,Quinnipiac,CT,1327.4,0110,01,Atlantic,16.6,True,True,1001,23,78.3,0
+01050004,Passamaquoddy Bay-Bay of Fundy,"CN,ME",9671.01,0105,01,Atlantic,36.9,True,True,1610,26,130.2,0
+01060001,Presumpscot,ME,3687.29,0106,01,Atlantic,20.4,True,True,1804,48,188.1,0
+01100003,Thames,CT,955.39,0110,01,Atlantic,13.6,True,True,604,14,73.7,0
+01040002,Lower Androscoggin River,"ME,NH",5588.65,0104,01,Atlantic,85.5,True,False,162,25,113.2,0
+01090006,Point Judith-Block Island,RI,632.53,0109,01,Atlantic,1.8,True,True,910,5,28.3,0
+01090004,Narragansett,"MA,RI",3841.19,0109,01,Atlantic,32.2,True,True,1855,66,484.0,0
+01080207,Farmington River,"CT,MA",1571.47,0108,01,Atlantic,77.4,True,False,4,4,12.3,0
+01050002,Maine Coastal,ME,12478.36,0105,01,Atlantic,8.1,True,True,10872,186,787.5,0
+01020005,Penobscot River,ME,6200.16,0102,01,Atlantic,76.1,True,True,292,45,272.6,0
+01030003,Lower Kennebec River,ME,8885.32,0103,01,Atlantic,68.1,True,False,92,53,399.9,0
+01060003,Piscataqua-Salmon Falls,"MA,ME,NH",4475.34,0106,01,Atlantic,14.4,True,True,2492,71,485.1,0
+01100007,Pawcatuck River,"CT,RI",783.9,0110,01,Atlantic,14.0,True,True,67,13,124.2,0
+01060002,Saco River,"ME,NH",4405.46,0106,01,Atlantic,76.3,True,True,104,28,160.1,0
+01100005,Housatonic,"CT,MA,NY",5054.47,0110,01,Atlantic,78.9,True,True,127,39,95.6,0
+01090001,Charles,MA,3865.69,0109,01,Atlantic,2.2,True,True,4165,51,270.0,0
+01050003,St. George-Sheepscot,ME,3546.27,0105,01,Atlantic,7.9,True,True,2850,56,290.3,0
+01090002,Cape Cod,"MA,RI",8824.58,0109,01,Atlantic,4.9,True,True,11081,97,265.5,0
+01070004,Nashua River,"MA,NH",1379.97,0107,01,Atlantic,66.0,True,False,3,7,44.6,0
+01070006,Merrimack River,"MA,NH",4666.28,0107,01,Atlantic,63.6,True,True,358,46,229.2,0
+01100006,Saugatuck,"CT,NY",1163.43,0110,01,Atlantic,11.1,True,True,481,22,64.5,0
+02070010,Middle Potomac-Anacostia-Occoquan,"DC,MD,VA",3374.54,0207,02,Atlantic,23.2,True,True,237,55,167.6,0
+02040304,Eastern Lower Delmarva,VA,1961.25,0204,02,Atlantic,5.6,True,True,8427,25,107.2,0
+02040204,Delaware Bay,"DE,NJ",1073.53,0204,02,Atlantic,3.6,True,True,55,2,2.8,0
+02040301,Mullica-Toms,"NJ,NY",4467.84,0204,02,Atlantic,12.5,True,True,6433,70,840.9,0
+02080110,Tangier,"DE,MD,VA",2515.31,0208,02,Atlantic,3.1,True,True,11404,36,343.8,0
+02080105,Mattaponi,VA,2359.4,0208,02,Atlantic,42.7,True,False,409,42,255.2,0
+02040206,Cohansey-Maurice,"DE,NJ",3094.4,0204,02,Atlantic,9.5,True,True,9378,53,571.7,0
+02080107,York,VA,755.96,0208,02,Atlantic,23.9,True,True,1463,13,68.9,0
+02030203,Long Island Sound,"CT,NY,RI",3082.16,0203,02,Atlantic,13.3,True,True,1590,21,7.4,0
+02060001,Upper Chesapeake Bay,MD,1962.73,0206,02,Atlantic,3.8,True,True,76,15,11.9,0
+02060004,Severn,MD,954.93,0206,02,Atlantic,0.0,True,True,1414,16,67.5,0
+02040105,Middle Delaware-Musconetcong,"NJ,PA",3520.95,0204,02,Atlantic,81.4,True,False,3,12,79.7,0
+02060006,Patuxent,MD,2400.76,0206,02,Atlantic,14.9,True,True,986,45,151.0,0
+02030201,Northern Long Island,NY,750.51,0203,02,Atlantic,0.4,True,True,1983,13,5.9,0
+02040303,Chincoteague,"DE,MD,NJ,VA",2717.49,0204,02,Atlantic,4.9,True,True,6935,41,310.6,0
+02080111,Pokomoke-Western Lower Delmarva,"DE,MD,VA",2787.92,0208,02,Atlantic,0.8,True,True,5460,43,733.9,0
+02040302,Great Egg Harbor,NJ,2282.95,0204,02,Atlantic,8.5,True,True,6932,34,363.1,0
+02080104,Lower Rappahannock,VA,2993.92,0208,02,Atlantic,9.4,True,True,2414,52,254.0,0
+02080109,Nanticoke,"DE,MD",2142.43,0208,02,Atlantic,42.4,True,True,1909,36,417.0,0
+02060005,Choptank,"DE,MD",2844.43,0206,02,Atlantic,3.7,True,True,6079,47,382.4,0
+02040207,Broadkill-Smyrna,DE,1966.72,0204,02,Atlantic,4.4,True,True,6008,32,231.1,0
+02040202,Lower Delaware,"DE,NJ,PA",2982.08,0204,02,Atlantic,59.9,True,False,724,39,290.2,0
+02070011,Lower Potomac,"MD,VA",4677.15,0207,02,Atlantic,0.7,True,True,3939,75,360.2,0
+02080208,Hampton Roads,VA,1308.87,0208,02,Atlantic,14.9,True,True,1500,20,228.7,0
+02080101,Lower Chesapeake Bay,"MD,VA",3048.19,0208,02,Atlantic,12.2,True,True,55,10,12.6,0
+02080108,Lynnhaven-Poquoson,VA,593.46,0208,02,Atlantic,4.6,True,True,1556,12,48.0,0
+02040203,Schuylkill,PA,4951.48,0204,02,Atlantic,90.9,True,False,4,9,10.4,0
+02030105,Raritan,NJ,2862.82,0203,02,Atlantic,33.4,True,True,432,46,318.0,0
+02060002,Chester-Sassafras,"DE,MD,PA",3373.66,0206,02,Atlantic,11.5,True,True,4419,58,275.4,0
+02020008,Hudson-Wappinger,NY,2444.65,0202,02,Atlantic,69.8,True,False,462,10,23.5,0
+02040205,Brandywine-Christina,"DE,MD,PA",1956.61,0204,02,Atlantic,16.6,True,True,1858,32,89.3,0
+02080206,Lower James,VA,3733.43,0208,02,Atlantic,43.3,True,False,1835,43,317.4,0
+02030103,Hackensack-Passaic,"NJ,NY",2937.06,0203,02,Atlantic,40.5,True,False,77,49,348.6,0
+02030102,Bronx,"CT,NY",487.77,0203,02,Atlantic,4.2,True,True,412,8,2.5,0
+02050306,Lower Susquehanna,"MD,PA",6439.24,0205,02,Atlantic,61.8,True,True,19,49,21.2,0
+02040201,Crosswicks-Neshaminy,"NJ,PA",1408.28,0204,02,Atlantic,60.1,True,False,67,12,112.1,0
+02030202,Southern Long Island,"NJ,NY,RI",5079.5,0203,02,Atlantic,10.5,True,True,7869,72,36.0,0
+02030104,Sandy Hook-Staten Island,"NJ,NY",1838.33,0203,02,Atlantic,3.0,True,True,2631,27,77.2,0
+02060003,Gunpowder-Patapsco,"MD,PA",3671.32,0206,02,Atlantic,24.7,True,True,2388,61,95.8,0
+02080106,Pamunkey,VA,3812.19,0208,02,Atlantic,65.0,True,False,608,33,189.3,0
+02030101,Lower Hudson,"CT,NJ,NY",1941.73,0203,02,Atlantic,22.3,True,False,707,28,66.8,0
+02080102,Great Wicomico-Piankatank,"MD,VA",1740.07,0208,02,Atlantic,8.0,True,True,2203,28,252.1,0
+03110101,Waccasassa,FL,3046.78,0311,03,Gulf,27.2,True,True,4632,42,430.1,3
+03010203,Chowan,"NC,VA",2328.24,0301,03,Atlantic,79.3,True,False,20,3,32.5,0
+03110201,Upper Suwannee,"FL,GA",6859.88,0311,03,Atlantic,113.5,True,False,1,0,0.0,0
+03070201,Satilla,GA,6691.13,0307,03,Atlantic,119.2,True,False,933,30,598.2,0
+03050209,Bulls Bay,SC,1079.77,0305,03,Atlantic,0.0,True,True,5328,15,115.7,0
+03050202,South Carolina Coastal,SC,1004.03,0305,03,Atlantic,21.9,True,True,3070,16,259.3,0
+03050210,St. Helena Island,SC,412.55,0305,03,Atlantic,0.3,True,True,2402,5,6.6,0
+03050201,Cooper,SC,3273.07,0305,03,Atlantic,33.9,True,True,4058,53,854.5,0
+03170009,Mississippi Coastal,"AL,LA,MS",7371.28,0317,03,Gulf,20.3,True,True,7432,93,959.5,0
+03110205,Lower Suwannee,FL,4091.74,0311,03,Gulf,48.3,True,True,516,44,392.1,9
+03180004,Lower Pearl,"LA,MS",4714.08,0318,03,Gulf,62.3,True,True,2277,32,644.2,0
+03110103,Aucilla,"FL,GA",2467.14,0311,03,Gulf,53.5,True,True,57,29,511.4,13
+03100103,Charlotte Harbor,FL,1933.02,0310,03,Gulf,8.6,True,True,7355,24,134.3,0
+03070205,Nassau,"FL,GA",1317.47,0307,03,Atlantic,20.4,True,True,3133,21,210.5,0
+03050206,Edisto River,SC,2432.78,0305,03,Atlantic,42.5,True,True,5869,21,247.8,0
+03040208,Coastal Carolina,"NC,SC",1751.74,0304,03,Atlantic,0.2,True,True,2987,27,257.9,0
+03140106,Perdido,"AL,FL",2383.72,0314,03,Gulf,36.3,True,False,136,41,466.7,0
+03040207,Carolina Coastal-Sampit,SC,1483.09,0304,03,Atlantic,9.8,True,True,1150,21,368.7,0
+03020105,Pamlico Sound,NC,5055.27,0302,03,Atlantic,5.9,True,True,7120,47,266.0,0
+03070106,Altamaha,GA,3949.97,0307,03,Atlantic,58.0,True,True,2186,26,532.5,0
+03090203,Florida Bay-Florida Keys,FL,6299.03,0309,03,Gulf,0.5,True,True,26511,43,26.6,0
+03130014,Apalachicola Bay,FL,1440.52,0313,03,Gulf,0.5,True,True,2305,20,76.2,0
+03110102,Econfina-Steinhatchee,FL,5632.78,0311,03,Gulf,13.6,True,True,5421,92,1733.3,8
+03080202,Cape Canaveral,FL,2721.31,0308,03,Atlantic,7.4,True,True,10675,42,271.9,0
+03100206,Tampa Bay,FL,2401.15,0310,03,Gulf,0.2,True,True,4659,37,216.1,0
+03080201,Daytona-St. Augustine,FL,2546.16,0308,03,Atlantic,4.0,True,True,4928,36,324.4,0
+03170008,Escatawpa,"AL,MS",2704.75,0317,03,Gulf,51.2,True,False,90,30,376.7,0
+03140305,Escambia,"AL,FL",1966.89,0314,03,Gulf,67.9,True,False,330,15,196.1,0
+03170006,Pascagoula,MS,1580.6,0317,03,Gulf,36.6,True,True,1683,22,472.0,0
+03140104,Blackwater,"AL,FL",2239.23,0314,03,Gulf,54.9,True,False,97,25,157.7,0
+03100201,Sarasota Bay,FL,1561.74,0310,03,Gulf,1.4,True,True,2267,26,157.5,0
+03020104,Pamlico,NC,3384.27,0302,03,Atlantic,80.8,True,False,3630,9,121.0,0
+03020204,Lower Neuse,NC,4100.38,0302,03,Atlantic,39.3,True,True,5803,55,744.4,0
+03060204,Ogeechee Coastal,GA,4317.92,0306,03,Atlantic,13.2,True,True,22265,69,714.5,0
+03100203,Little Manatee,FL,586.81,0310,03,Gulf,17.6,True,True,145,11,133.4,0
+03100102,Myakka,FL,1557.99,0310,03,Gulf,30.7,True,False,476,24,359.9,0
+03100202,Manatee,FL,944.0,0310,03,Gulf,24.6,True,True,450,16,175.2,0
+03080103,Lower St. Johns,FL,7346.86,0308,03,Atlantic,42.8,True,True,2846,113,1419.9,0
+03060110,Calibogue Sound-Wright River,SC,1082.6,0306,03,Atlantic,21.4,True,True,3270,16,181.6,0
+03140203,Lower Choctawhatchee,"AL,FL",4026.78,0314,03,Gulf,54.6,True,False,258,41,601.7,0
+03140102,Choctawhatchee Bay,FL,2013.59,0314,03,Gulf,15.9,True,True,1256,31,152.8,0
+03140107,Perdido Bay,"AL,FL",1167.28,0314,03,Gulf,11.1,True,True,1258,18,107.0,0
+03050208,Broad-St. Helena,SC,2506.5,0305,03,Atlantic,21.7,True,True,7459,33,373.1,0
+03060109,Lower Savannah,"GA,SC",2603.96,0306,03,Atlantic,44.5,True,True,1623,34,667.6,0
+03070203,Cumberland-St. Simons,"FL,GA",2470.32,0307,03,Atlantic,6.9,True,True,11759,40,358.7,0
+03120003,Lower Ochlockonee,"FL,GA",4030.66,0312,03,Gulf,58.6,True,True,645,37,837.0,0
+03080203,Vero Beach,FL,1512.34,0308,03,Atlantic,6.3,True,True,1869,24,192.6,0
+03090206,Florida Southeast Coast,FL,9521.26,0309,03,Atlantic,8.5,True,True,13917,150,957.1,0
+03140101,St. Andrew-St. Joseph Bays,FL,4171.58,0314,03,Gulf,10.1,True,True,4687,67,977.3,0
+03130013,New,FL,976.97,0313,03,Gulf,30.3,True,True,264,18,639.2,0
+03010205,Albemarle,"NC,VA",11189.95,0301,03,Atlantic,34.2,True,True,11273,142,2360.7,0
+03160204,Mobile-Tensaw,AL,2364.75,0316,03,Gulf,23.0,True,True,2001,40,715.5,0
+03020302,New River,NC,2243.8,0302,03,Atlantic,0.1,True,True,3906,33,318.6,0
+03030005,Lower Cape Fear,NC,2859.54,0303,03,Atlantic,42.7,True,True,1406,29,376.3,0
+03140103,Yellow,"AL,FL",3559.78,0314,03,Gulf,69.1,True,False,100,29,276.9,0
+03140105,Pensacola Bay,FL,1832.87,0314,03,Gulf,7.3,True,True,1582,26,129.2,0
+03100207,Crystal-Pithlachascotee,FL,4321.28,0310,03,Gulf,9.4,True,True,8397,65,510.0,0
+03050112,Santee,SC,1870.22,0305,03,Atlantic,36.7,True,True,1393,20,495.6,0
+03130011,Apalachicola,"FL,GA",3215.52,0313,03,Gulf,49.1,True,True,1339,33,1123.6,0
+03120001,Apalachee Bay-St. Marks,"FL,GA",3403.35,0312,03,Gulf,31.8,True,True,3004,49,592.4,1
+03100101,Peace,FL,6029.42,0310,03,Gulf,69.4,True,False,784,46,455.2,0
+03020301,White Oak River,NC,2416.91,0302,03,Atlantic,3.4,True,True,5228,39,491.9,0
+03050207,Salkehatchie,SC,4868.1,0305,03,Atlantic,50.3,True,True,6912,40,685.2,0
+03100208,Withlacoochee,FL,5388.03,0310,03,Gulf,52.2,True,True,231,59,761.7,0
+03160205,Mobile Bay,AL,2261.09,0316,03,Gulf,2.8,True,True,2086,33,218.7,0
+03070204,St. Marys,"FL,GA",4089.08,0307,03,Atlantic,68.0,True,True,2382,29,344.2,0
+03100204,Alafia,FL,1091.84,0310,03,Gulf,28.8,True,True,25,17,209.8,0
+03090202,Everglades,FL,11850.01,0309,03,Atlantic,53.8,True,True,27594,123,262.3,0
+03090204,Big Cypress Swamp,FL,8283.42,0309,03,Gulf,28.2,True,True,22881,119,2047.1,0
+03090205,Caloosahatchee,FL,3641.4,0309,03,Gulf,48.6,True,True,1024,37,404.9,0
+08090301,East Central Louisiana Coastal,LA,6993.89,0809,08,Gulf,33.2,True,True,31880,55,514.6,15
+08070205,Tangipahoa,"LA,MS",2008.55,0807,08,Gulf,109.7,True,False,126,1,18.3,0
+08090202,Lake Pontchartrain,LA,1657.62,0809,08,Gulf,30.2,True,True,280,8,11.9,0
+08090100,Lower Mississippi-New Orleans,LA,2221.28,0809,08,Gulf,7.1,True,True,6572,18,54.5,2
+08080101,Atchafalaya,LA,5163.6,0808,08,Gulf,50.4,True,True,955,46,1719.2,3
+08090203,Eastern Louisiana Coastal,"LA,MS",8565.21,0809,08,Gulf,0.4,True,True,42729,36,123.9,2
+08070100,Lower Mississippi-Baton Rouge,"LA,MS",601.9,0807,08,Gulf,90.8,True,False,3,0,0.0,0
+08080206,Lower Calcasieu,LA,3286.77,0808,08,Gulf,20.1,True,True,17135,43,158.9,0
+08080103,Vermilion,LA,5217.06,0808,08,Gulf,14.1,True,True,15872,50,381.5,17
+08080203,Upper Calcasieu,LA,3912.3,0808,08,Gulf,120.2,True,False,2,5,22.8,0
+08080202,Mermentau,LA,6663.64,0808,08,Gulf,39.4,True,True,19721,91,247.1,5
+08090302,West Central Louisiana Coastal,LA,8003.96,0809,08,Gulf,40.5,True,True,40205,74,1074.9,5
+08080102,Bayou Teche,LA,5730.51,0808,08,Gulf,70.7,True,True,217,25,389.2,2
+08070204,Lake Maurepas,LA,1846.4,0807,08,Gulf,70.5,True,False,1871,4,67.5,0
+08090201,Liberty Bayou-Tchefuncta,LA,1800.05,0809,08,Gulf,60.8,True,False,2404,22,179.4,3
+12040204,West Galveston Bay,TX,3141.3,1204,12,Gulf,19.3,True,True,5270,47,121.3,8
+12040201,Sabine Lake,"LA,TX",2512.03,1204,12,Gulf,22.4,True,True,10342,38,154.9,0
+12040203,North Galveston Bay,TX,924.26,1204,12,Gulf,13.9,True,True,509,12,86.6,5
+12100402,West Matagorda Bay,TX,2318.12,1210,12,Gulf,52.6,True,True,2364,20,10.0,0
+12090402,East Matagorda Bay,TX,2481.96,1209,12,Gulf,24.1,True,True,6197,29,159.9,0
+12040102,Spring,TX,1960.33,1204,12,Gulf,81.8,True,False,6,2,8.0,0
+12090302,Lower Colorado,TX,1827.49,1209,12,Gulf,63.8,True,True,78,8,22.3,0
+12040104,Buffalo-San Jacinto,TX,3062.54,1204,12,Gulf,45.5,True,True,475,35,103.4,0
+12110204,San Fernando,TX,3296.88,1211,12,Gulf,108.1,True,False,33,3,0.6,0
+12100204,Lower Guadalupe,TX,2609.77,1210,12,Gulf,92.3,True,False,240,2,27.5,0
+12110205,Baffin Bay,TX,5517.04,1211,12,Gulf,138.4,True,False,199,39,8.3,0
+12110201,North Corpus Christi Bay,TX,453.32,1211,12,Gulf,33.2,True,False,1190,7,1.0,0
+12110208,South Laguna Madre,TX,7730.32,1211,12,Gulf,59.5,True,True,5252,58,20.8,0
+12100407,Aransas,TX,2218.68,1210,12,Gulf,70.3,True,False,662,13,8.7,0
+12070104,Lower Brazos,TX,4255.17,1207,12,Gulf,72.0,True,True,65,13,167.7,0
+12040202,East Galveston Bay,"LA,TX",2760.59,1204,12,Gulf,12.9,True,True,8146,35,66.3,5
+12100401,Central Matagorda Bay,TX,3556.02,1210,12,Gulf,33.6,True,True,4612,40,23.8,0
+12110202,South Corpus Christi Bay,TX,1304.93,1211,12,Gulf,16.9,True,True,1333,11,2.7,0
+12110207,Central Laguna Madre,TX,9680.13,1211,12,Gulf,65.2,True,True,3176,50,4.8,0
+12040205,Austin-Oyster,TX,1804.13,1204,12,Gulf,39.4,True,True,3903,24,141.2,0
+12110203,North Laguna Madre,TX,810.53,1211,12,Gulf,3.9,True,True,730,8,1.9,0
+12100404,West San Antonio Bay,TX,379.27,1210,12,Gulf,16.4,True,False,1382,5,17.1,0
+12100101,Lavaca,TX,2356.35,1210,12,Gulf,104.1,True,False,578,0,0.0,0
+12040103,East Fork San Jacinto,TX,2577.15,1204,12,Gulf,80.2,True,False,4,9,98.1,0
+12100303,Lower San Antonio,TX,3845.91,1210,12,Gulf,139.7,True,False,154,5,38.2,0
+12090401,San Bernard,TX,2749.94,1209,12,Gulf,78.1,True,True,1705,12,186.6,0
+12100102,Navidad,TX,3628.96,1210,12,Gulf,98.2,True,False,97,2,5.9,0
+12110111,Lower Nueces,TX,3363.68,1211,12,Gulf,112.1,True,False,98,3,4.6,0
+12100403,East San Antonio Bay,TX,1345.59,1210,12,Gulf,10.8,True,True,5384,10,18.7,0
+12100406,Mission,TX,2688.63,1210,12,Gulf,71.0,True,False,522,14,19.9,0
+12100405,Aransas Bay,TX,2378.36,1210,12,Gulf,23.6,True,True,5793,32,25.6,0
+12020003,Lower Neches,TX,2856.62,1202,12,Gulf,97.0,True,False,262,12,263.1,7
+12030203,Lower Trinity,TX,2082.23,1203,12,Gulf,37.4,True,True,679,29,628.4,0
+12010005,Lower Sabine,"LA,TX",6855.98,1201,12,Gulf,109.6,True,False,4506,18,284.5,0
+17110018,Hood Canal,WA,2459.36,1711,17,Pacific,36.9,True,True,519,39,25.2,0
+17110007,Lower Skagit,WA,1173.06,1711,17,Pacific,26.2,True,True,90,19,21.0,0
+17100207,Siltcoos,OR,570.69,1710,17,Pacific,6.6,True,True,216,8,8.6,0
+17100205,Alsea,OR,2174.5,1710,17,Pacific,20.2,True,True,521,37,24.6,0
+17100306,Sixes,OR,1948.73,1710,17,Pacific,8.4,True,True,592,27,13.9,0
+17110011,Snohomish,WA,769.09,1711,17,Pacific,9.5,True,False,45,12,19.7,0
+17100305,Coquille,OR,2738.32,1710,17,Pacific,38.5,True,True,84,43,17.2,0
+17100304,Coos,OR,2299.44,1710,17,Pacific,13.5,True,True,619,36,22.3,0
+17100310,Lower Rogue,OR,2349.67,1710,17,Pacific,77.7,True,True,14,17,2.0,0
+17110012,Lake Washington,WA,1572.35,1711,17,Pacific,17.1,True,True,0,25,22.3,0
+17100206,Siuslaw,OR,2007.34,1710,17,Pacific,42.8,True,True,49,28,18.0,0
+17100104,Lower Chehalis,WA,2119.92,1710,17,Pacific,37.6,True,False,19,36,57.7,0
+17110004,Nooksack,"CN,WA",2639.15,1711,17,Pacific,26.2,True,True,837,41,41.2,0
+17110020,Dungeness-Elwha,"CN,WA",4233.59,1711,17,Pacific,2.3,True,True,684,41,13.4,0
+17110017,Skokomish,WA,634.17,1711,17,Pacific,60.4,True,False,10,7,6.4,0
+17110003,San Juan Islands,"CN,WA",3130.08,1711,17,Pacific,0.2,True,True,1308,23,5.0,0
+17100312,Chetco,"CA,OR",2007.02,1710,17,Pacific,19.0,True,True,418,24,2.2,0
+17100201,Necanicum,OR,820.02,1710,17,Pacific,0.9,True,True,366,7,10.5,0
+17100202,Nehalem,OR,2213.88,1710,17,Pacific,36.1,True,True,106,36,18.7,0
+17080003,Lower Columbia-Clatskanie,"OR,WA",2977.43,1708,17,Pacific,69.0,True,False,95,30,40.9,0
+17100106,Willapa Bay,"OR,WA",3282.29,1710,17,Pacific,9.8,True,True,3189,54,83.4,0
+17110002,Strait of Georgia,"CN,WA",2866.91,1711,17,Pacific,4.3,True,True,2789,26,25.5,0
+17100102,Queets-Quinault,WA,3530.95,1710,17,Pacific,14.3,True,True,446,57,81.0,0
+17080006,Lower Columbia,"OR,WA",1756.26,1708,17,Pacific,2.4,True,True,1494,28,47.2,0
+17100303,Umpqua,OR,3917.27,1710,17,Pacific,54.9,True,True,97,40,18.1,0
+17100203,Wilson-Trusk-Nestuccu,OR,2949.03,1710,17,Pacific,20.4,True,True,881,46,22.4,0
+17110021,Crescent-Hoko,"CN,WA",6393.69,1711,17,Pacific,22.7,True,True,633,22,7.3,0
+17110008,Stillaguamish,WA,1817.71,1711,17,Pacific,33.4,True,True,52,24,24.9,0
+17100105,Grays Harbor,WA,1520.73,1710,17,Pacific,11.1,True,True,1500,24,45.3,0
+17100204,Siletz-Yaquina,OR,2270.87,1710,17,Pacific,13.2,True,True,555,39,23.5,0
+17100101,Hoh-Quillayute,WA,3907.31,1710,17,Pacific,18.9,True,True,769,54,57.9,0
+17110019,Puget Sound,WA,6369.61,1711,17,Pacific,0.9,True,True,5185,101,70.0,0
+17110013,Duwamish,WA,1257.91,1711,17,Pacific,19.4,True,False,6,18,16.7,0
+17110015,Nisqually,WA,1994.47,1711,17,Pacific,46.3,True,False,20,21,38.0,0
+18050005,Tomales-Drake Bays,CA,1980.41,1805,18,Pacific,2.8,True,True,982,25,4.6,0
+18070305,Cottonwood-Tijuana,"CA,MX",4451.7,1807,18,Pacific,50.7,True,True,117,16,2.2,0
+18070201,Seal Beach,CA,329.9,1807,18,Pacific,0.2,True,True,272,3,0.1,0
+18010102,Mad-Redwood,CA,3684.31,1801,18,Pacific,20.9,True,True,1231,40,7.4,0
+18010105,Lower Eel,CA,3962.9,1801,18,Pacific,48.2,True,True,334,33,8.8,0
+18010107,Mattole,CA,1935.72,1801,18,Pacific,8.3,True,True,529,18,1.9,0
+18010110,Russian,CA,3845.97,1801,18,Pacific,35.4,True,True,17,55,11.2,0
+18060010,Santa Ynez,CA,2322.18,1806,18,Pacific,23.3,True,True,37,28,7.2,0
+18050006,San Francisco Coastal South,CA,1745.66,1805,18,Pacific,3.6,True,True,799,26,5.5,0
+18060008,Santa Maria,CA,1771.83,1806,18,Pacific,41.6,True,True,16,17,2.4,0
+18060005,Salinas,CA,8622.36,1806,18,Pacific,39.3,True,True,41,108,21.4,0
+18060009,San Antonio,CA,769.22,1806,18,Pacific,3.4,True,True,216,9,3.6,0
+18060015,Monterey Bay,CA,1961.22,1806,18,Pacific,6.2,True,True,761,23,6.8,0
+18050003,Coyote,CA,1865.62,1805,18,Pacific,31.1,True,False,54,28,4.2,0
+18060006,Central Coastal,CA,4984.08,1806,18,Pacific,1.5,True,True,2880,75,12.4,0
+18060013,Santa Barbara Coastal,CA,1736.78,1806,18,Pacific,0.9,True,True,935,20,1.8,0
+18010109,Gualala-Salmon,CA,1435.99,1801,18,Pacific,2.8,True,True,538,22,3.2,0
+18060014,Santa Barbara Channel Islands,CA,2175.14,1806,18,Pacific,0.3,True,True,1525,0,0.0,0
+18070301,Aliso-San Onofre,CA,1596.52,1807,18,Pacific,7.7,True,True,316,24,4.2,0
+18070302,Santa Margarita,CA,1919.34,1807,18,Pacific,49.4,True,True,40,20,4.4,0
+18070103,Calleguas,CA,1133.59,1807,18,Pacific,15.5,True,True,468,17,2.4,0
+18070106,San Gabriel,CA,2347.03,1807,18,Pacific,37.1,True,True,218,21,2.0,0
+18070107,San Pedro Channel Islands,CA,2063.77,1807,18,Pacific,3.3,True,True,1463,1,0.0,0
+18020163,Lower Sacramento,CA,3181.96,1802,18,Pacific,100.9,True,False,244,0,0.0,0
+18010101,Smith,"CA,OR",2539.81,1801,18,Pacific,16.6,True,True,636,22,7.8,0
+18070105,Los Angeles,CA,2152.19,1807,18,Pacific,35.6,True,True,11,34,4.1,0
+18070101,Ventura,CA,868.28,1807,18,Pacific,12.9,True,True,156,13,1.7,0
+18050002,San Pablo Bay,CA,3175.58,1805,18,Pacific,40.4,True,True,2758,39,4.9,0
+18050004,San Francisco Bay,CA,3453.01,1805,18,Pacific,41.7,True,True,1968,26,4.1,0
+18070203,Santa Ana,CA,4387.78,1807,18,Pacific,77.9,True,True,19,24,16.6,0
+18070303,San Luis Rey-Escondido,CA,2151.78,1807,18,Pacific,33.7,True,True,248,30,5.9,0
+18070102,Santa Clara,CA,4210.82,1807,18,Pacific,59.6,True,True,32,39,6.9,0
+18050001,Suisun Bay,CA,1689.62,1805,18,Pacific,50.9,True,False,4864,15,1.4,0
+18040003,San Joaquin Delta,CA,3192.14,1804,18,Pacific,87.0,True,False,85,1,0.0,0
+18010108,Big-Navarro-Garcia,CA,4150.54,1801,18,Pacific,14.8,True,True,1086,51,24.2,0
+18060002,Pajaro,CA,3368.62,1806,18,Pacific,49.5,True,True,48,37,8.5,0
+18070204,Newport Bay,CA,502.86,1807,18,Pacific,12.0,True,True,130,8,1.4,0
+18070104,Santa Monica Bay,CA,1744.03,1807,18,Pacific,10.3,True,True,635,16,1.5,0
+18010209,Lower Klamath,"CA,OR",3966.44,1801,18,Pacific,37.9,True,True,1,22,2.4,0
+18070304,San Diego,"CA,MX",4021.99,1807,18,Pacific,30.2,True,True,746,56,7.7,0
