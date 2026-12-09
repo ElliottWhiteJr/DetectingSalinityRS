@@ -1,12 +1,11 @@
-# results page section order (fragments in this folder; * = built from final stats)
+# results page section order (built by build/build.py; generated sections from the full run)
+header.html            title, findings summary, key figures, nav
 sec_study_area.html
-* findings summary
-sec_env_trends.html (after Figs 4-7)
+methods.html           Fig 3 (real panels G/H)
+hypotheses.html        Table 3, Figs 4-7, Table S1 (control units)
+basin.html             basin drivers (not run: 5 units < 6)
+final_cal.html         Fig 10, Table 4 (within-region calibration)
+sec_env_trends.html
 sec_well_drivers.html
-* basin driver results (stats/07_basin_drivers.R)
-* Table 3 analogue (regions) + basin table
-* Figs 4-7 (regional KDE, epoch series, pooled, region KDE)
-* methods figure (fig3_methods.png, re-rendered with real G/H)
-* final well calibration (full run)
-sec_well_calibration.html
+sec_well_calibration.html   interim check (heading rewritten by build.py)
 sec_token_fix.html

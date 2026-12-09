@@ -200,7 +200,7 @@ kde <- function(x) {
 }
 lines_kde <- function(d, ...) if (length(d$x)) lines(d$x, d$y, ...)
 med <- function(x) if (any(is.finite(x))) median(x, na.rm = TRUE) else NA
-png_open <- function(f, w = 7.5, h = 6) png(file.path(out, f), width = w, height = h, units = "in", res = 300)
+png_open <- function(f, w = 7.5, h = 6) png(file.path(out, f), width = w, height = h, units = "in", res = 300, type = "cairo")
 panel_kde <- function(u, d, title, legend = FALSE, ymax = NULL) {
   du <- kde(u); dd <- kde(d)
   ym <- if (is.null(ymax)) max(c(du$y, dd$y, 1)) * 1.1 else ymax
@@ -211,9 +211,9 @@ panel_kde <- function(u, d, title, legend = FALSE, ymax = NULL) {
   if (is.finite(med(u))) abline(v = med(u), col = UP, lty = 2, lwd = 4)
   if (is.finite(med(d))) abline(v = med(d), col = DOWN, lty = 2, lwd = 4)
   usr <- par("usr")
-  text(usr[2] - 0.02, usr[4] * 0.88, sprintf("%.2f ± %.2f", median(u, na.rm = TRUE), mad1(u)),
+  text(usr[2] - 0.02, usr[4] * 0.88, sprintf("%.2f \u00b1 %.2f", median(u, na.rm = TRUE), mad1(u)),
        col = UP, adj = 1, font = 2, cex = 1.1)
-  text(usr[2] - 0.02, usr[4] * 0.76, sprintf("%.2f ± %.2f", median(d, na.rm = TRUE), mad1(d)),
+  text(usr[2] - 0.02, usr[4] * 0.76, sprintf("%.2f \u00b1 %.2f", median(d, na.rm = TRUE), mad1(d)),
        col = DOWN, adj = 1, font = 2, cex = 1.1)
   text(usr[2] - 0.02, usr[4] * 0.65, sprintf("n = %d / %d", sum(is.finite(u)), sum(is.finite(d))),
        adj = 1, cex = 0.75)
@@ -255,8 +255,8 @@ for (j in seq_along(regions)) {
     lines(s[[1]]$x + s[[3]], s[[1]]$m, col = s[[2]], lwd = 3, type = "o", pch = 16)
   }
   legend("topleft", bty = "o", bg = "white", cex = 0.8, text.font = 2, text.col = c(UP, DOWN),
-         legend = c(sprintf("Up Δmedian = %+.3f; p = %.2g", pu["eff"], pu["p"]),
-                    sprintf("Down Δmedian = %+.3f; p = %.2g", pd["eff"], pd["p"])))
+         legend = c(sprintf("Up \u0394median = %+.3f; p = %.2g", pu["eff"], pu["p"]),
+                    sprintf("Down \u0394median = %+.3f; p = %.2g", pd["eff"], pd["p"])))
 }
 dev.off()
 
@@ -277,8 +277,8 @@ for (s in list(list(su, UP, -0.4), list(sd, DOWN, 0.4))) {
 }
 if (is.finite(med(last$p50[rl$up]))) abline(h = med(last$p50[rl$up]), col = UP)
 if (is.finite(med(last$p50[rl$down]))) abline(h = med(last$p50[rl$down]), col = DOWN)
-text(min(ep_mid) - 3, 0.78, sprintf("Up Δmedian = %+.3f; p = %.2g", pu["eff"], pu["p"]), col = UP, font = 2, adj = 0)
-text(min(ep_mid) - 3, 0.71, sprintf("Down Δmedian = %+.3f; p = %.2g", pd["eff"], pd["p"]), col = DOWN, font = 2, adj = 0)
+text(min(ep_mid) - 3, 0.78, sprintf("Up \u0394median = %+.3f; p = %.2g", pu["eff"], pu["p"]), col = UP, font = 2, adj = 0)
+text(min(ep_mid) - 3, 0.71, sprintf("Down \u0394median = %+.3f; p = %.2g", pd["eff"], pd["p"]), col = DOWN, font = 2, adj = 0)
 # average year from the harmonic fit: mean + amp * cos(2 pi (doy - peak) / 365.25)
 avg_year <- function(d) {
   if (!nrow(d) || !any(is.finite(d$mean))) return(rep(NA, 12))

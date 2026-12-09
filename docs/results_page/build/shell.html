@@ -1,0 +1,51 @@
+<title>Coastal Swamp Salinity Results</title>
+<meta name="claude:search" content="A research results report on detecting saltwater intrusion in coastal floodplain swamp forests across Gulf and Atlantic basins from Landsat EVI. It reads as a scientific write-up with maps, statistical figures and tables of hypothesis tests, well calibration and environmental drivers. Also called a results summary or manuscript draft.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a scientific results report read by co-authors
+   IDEA a journal article proof: finding first, figures with numbered captions, ruled tables
+   PICTURE Figure 1 study-area map at full width under the finding
+   COLOUR white ground, cypress green ink-led, brackish amber accent for salinity
+   TYPE Schibsted Grotesk headings + Source Serif 4 text
+   LAYOUT laptop: title and finding across top, key figures in one ruled row, map beneath; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1410);--ink:light-dark(#0f1a14,#e6eee8);--mute:light-dark(#4a5a50,#9fb2a6);--rule:light-dark(#d5ded8,#2a3a30);--green:light-dark(#1f6b45,#6fcf97);--band:light-dark(#e9f4ee,#13241a);--amber:light-dark(#b5620a,#f2a65a);--fig:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Source Serif 4",Georgia,serif;overflow-x:clip;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--band);padding-block:clamp(28px,4vw,56px) 28px;border-bottom:1px solid var(--rule)}
+h1,h2,h3,caption,th,.kf,figcaption,.note,nav{font-family:"Schibsted Grotesk",system-ui,sans-serif}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 14px;color:var(--ink)}
+.lede{font-size:19px;max-width:68ch;margin:0 0 22px}
+.meta{font-family:"Schibsted Grotesk",sans-serif;font-size:14px;color:var(--mute);margin:0 0 20px}
+.kfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));border-top:2px solid var(--ink);margin:0}
+.kf{padding:12px 14px 4px 0;border-right:1px solid var(--rule)}
+.kf:last-child{border-right:0}
+.kf b{display:block;font-size:clamp(26px,3vw,34px);font-weight:800;color:var(--green);line-height:1.1;white-space:nowrap}
+.kf span{font-size:14px;color:var(--mute);line-height:1.35;display:block}
+nav{font-size:14px;padding-block:14px;border-bottom:1px solid var(--rule)}
+nav .wrap{display:flex;flex-wrap:wrap;gap:6px 18px}
+nav a{color:var(--green);white-space:nowrap;text-decoration:none}
+nav a:hover{text-decoration:underline}
+main section{padding-block:36px 8px;border-bottom:1px solid var(--rule)}
+h2{font-size:28px;line-height:1.15;letter-spacing:-.01em;font-weight:800;margin:0 0 14px}
+h3{font-size:19px;font-weight:600;margin:24px 0 8px}
+p{max-width:70ch;margin:0 0 14px}
+figure{margin:22px 0 26px}
+figure img{display:block;width:100%;height:auto;background:var(--fig);border:1px solid var(--rule);border-radius:2px}
+figcaption{font-size:14px;line-height:1.5;color:var(--mute);margin-top:8px;max-width:80ch}
+.scroll{overflow-x:auto;margin:18px 0 22px}
+table{border-collapse:collapse;font-family:"Schibsted Grotesk",sans-serif;font-size:14px;width:100%;margin:18px 0 22px}
+.scroll table{margin:0}
+caption{text-align:left;font-weight:600;font-size:15px;padding-bottom:8px;caption-side:top}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:6px 10px 6px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:6px 10px 6px 0;font-variant-numeric:tabular-nums;vertical-align:top}
+td strong{color:var(--green)}
+.note{font-size:14px;color:var(--mute);max-width:80ch}
+.yes{color:var(--green);font-weight:600}.no{color:var(--amber);font-weight:600}
+footer{font-family:"Schibsted Grotesk",sans-serif;font-size:14px;color:var(--mute);padding-block:28px 48px}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:6px 6px 6px 0}.kf{border-right:0;border-bottom:1px solid var(--rule)}}
+@media print{header{background:none}nav{display:none}section{break-inside:auto}figure,table{break-inside:avoid}body{font-size:12pt}}
+</style>
