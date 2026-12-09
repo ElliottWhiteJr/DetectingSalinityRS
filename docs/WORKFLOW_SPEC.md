@@ -12,19 +12,22 @@ processed. §12 gives the scaling plan and what the pilot taught.
 
 ---
 
-## 0. Pilot status (9 Dec 2026, after the salt-water-edge fix and the 5 km control rule)
+## 0. Pilot status (9 Dec 2026, after the salt-water edge, the 5 km control rule, catchment drainage assignment, the inland-outlet filter and the WQP salinity-evidence rule)
 
 | Item | Result |
 |---|---|
 | Tiles / sampled PFO pixels | 125 / 61,888 (53,886 after the 1500 m snap and label filters) |
-| Units with exposed and control pixels | 22 (21 with ≥ 10 of each) |
+| Units with exposed and control pixels | 18 (22 before the drainage/evidence rules; 4 Galveston Bay rivers lose their own controls to measured salt reaches of 32–38 km) |
+| Pixels dropped as inland-draining | 3,220 on 156 networks (seed 0), mostly unnamed Big Bend karst and isolated networks |
+| Salinity evidence (WQP) | 47 rivers substantiated, 1 measured fresh, 328 no data; exposed pixels only on substantiated rivers |
 | Regions in Table 3 | 4 of 4 (Suwannee, Big Bend, SE Louisiana, Neches); before the fix, 2 |
-| Unit support, distance rule (3 seeds) | H1B 86%, H3A 71%, H2A 61%, H1A 53% |
+| Unit support, distance rule (3 seeds) | H1B 91%, H3A 80%, H3C 67%, H1A 63%, H2A 61% (before: 86 / 71 / 62 / 53 / 61) |
+| Without the evidence rule (3 seeds) | H1B 87%, H3A 68%, H3C 68%, H1A 54%, H2A 62% |
 | Unit support, loss zone 5–10 km | H1B 87–94%, H3A 77–87%, H1A 77–83%, but on only 10–12 units |
 | Basin drivers | 0 of 36 tests with p < 0.05 (4 before the fix, so those were artefacts) |
-| Well calibration (26 wells) | within-region ρ −0.50 (p50, p = 0.018), −0.65 (gs, p = 0.001) |
-| Swamp-loss AUC, HU4 held out | 0.61 (setting), 0.62 (+ phenology) |
-| QC gates | all pass; 229 rivers on the review list; about 920 near-edge control candidates removed |
+| Well calibration (26 wells) | within-region ρ −0.61 (p50, p = 0.003), −0.70 (gs, p < 0.001); before −0.50 / −0.65 |
+| Swamp-loss AUC, HU4 held out | 0.61 (setting), 0.61 (+ phenology) |
+| QC gates | all pass; 42 rivers end > 2 km from the edge; 1,971 near-edge control candidates removed (11 rivers) |
 
 Outputs: `runs/v1/stats`, `runs/v1/sensitivity/summary.md`, the results page
 (`docs/results_page/index.html`), and the QC map `docs/figures/qc04_review_map.png`.
@@ -118,8 +121,29 @@ rivers could be exposed. The geometry is common along the whole coast:
 | Mid-Atlantic | 8,660 | 28% | 79% | 51% |
 | New England | 5,237 | 19% | 47% | 27% |
 
-**Channel distance.** Each pixel snaps to the nearest NHDPlus HR flowline within
-`max_snap_m = 1500` m. Its distance is measured downstream along the network (HydroSeq /
+**Drainage assignment (implemented 9 Dec 2026, `swirs/nhd.drainage_assign`, step 03
+`--nhd-raw`).** Each pixel goes to the flowline it *drains to*, not the nearest one:
+1. *catchment*: the NHDPlus HR catchment (`NHDPlusCatchment`) holding the pixel; its NHDPlusID
+   is the flowline. Catchments follow the 10 m DEM, so backswamp behind a levee is assigned to
+   its own bayou or canal, not the leveed main stem beside it (186 of the 477 near-edge
+   lower-Mississippi controls moved to Grand Bayou / Doullut Canal catchments).
+2. *hu12*: if that flowline is not on the network, the nearest network flowline within 1500 m in
+   the same HU12.
+3. *none*: unassigned and dropped.
+Seed 0: 96.4% catchment, 3.0% hu12, 0.6% none. Catchment layers are cached as
+`data/nhdplus/catchment_<hu4>.parquet`.
+
+**Outlet class (`pipeline/01f_salt_edge.py`).** Each terminal system is classed by where it ends:
+- *edge*: it touches the salt-water edge, or its outlet is ≤ 2 km from it;
+- *coastal_water*: its outlet is within 500 m of a chain of NHD water polygons (NHDWaterbody
+  390/436/493, NHDArea 312/336/445/460/537, linked within 60 m) that reaches the edge, the
+  coastline or the sea;
+- *inland*: anything else (karst sinks, isolated networks, inland lakes).
+Step 03 writes `drain` (edge for pixels whose downstream path reaches the edge, otherwise the
+outlet class). Step 04 drops `drain == inland` (`--drop-inland 1`).
+
+**Channel distance.** Each pixel uses its assigned flowline (above; without `--nhd-raw`, the
+nearest NHDPlus HR flowline within `max_snap_m = 1500` m). Its distance is measured downstream along the network (HydroSeq /
 DnHydroSeq) to the first flowline that touches the edge:
 - On a flowline that touches the edge: the distance from the pixel to the touch point.
 - Otherwise: the distance to the nearest downstream touch.
@@ -145,12 +169,16 @@ pixels beyond 1500 m (about 5%). Keep 1500 m as the rule; 3000 m is a sensitivit
 
 ### 2.3 Exposed and control (Decision 2, accepted: distance plus overrides)
 
-- **Exposed:** channel distance to the salt-water edge ≤ `exposed_max_km = 10`.
+- **Exposed:** channel distance to the salt-water edge ≤ `exposed_max_km = 10`, on a river
+  whose salinity is *substantiated* by measurements (§5.3; `--require-evidence substantiated`,
+  sensitivities `not_fresh` and `none`).
+- **Dropped:** pixels on inland-draining networks (§2.2).
 - **Control** must meet all four conditions:
   - persistent PFO;
   - channel distance ≥ `ctrl_min_km = 25` and above the unit's upper quartile;
   - ≥ `ctrl_min_salt_km = 5` km from the edge in a straight line;
-  - beyond any per-river salt limit, because the overrides shift the distance.
+  - beyond any per-river salt limit, because the overrides shift the distance;
+  - beyond the river's measured salt reach + 5 km (`ctrl_limit_km`, §5.3).
 - **Intermediate:** everything else, which is excluded.
 
 Why the 5 km straight-line rule: a pixel snapped to a fresh, leveed main stem gets a large channel
@@ -290,6 +318,25 @@ per-river KS test combined with Fisher's method. Apply BH control across the fam
 
 ---
 
+### 5.3 Measured salinity on the analysed rivers (implemented, `pipeline/01g_salinity_evidence.py`)
+
+Source: the Water Quality Portal (USGS NWIS + EPA WQX/STORET), `Salinity` and `Specific
+conductance` from 1990 on, per HUC8 of the sampled rivers; conductance → salinity by PSS-78.
+- Stations: surface channel water only (River/Stream, Stream, Estuary, Canal, Ocean); wells,
+  springs, lakes and reservoirs are dropped (they stretched salt reaches 75–200 km upstream in
+  the first pass). ≥ 3 results per station. Snapped to the network within 500 m.
+- *substantiated*: a station ≤ 10 channel-km above the edge has p90 ≥ 0.5 ppt;
+  *fresh_measured*: stations there, none that salty; *no_data*: none there.
+- Measured salt reach: walking upstream over stations with ≥ 10 results, the farthest with
+  p90 ≥ 0.5 ppt before two consecutive fresh ones. `ctrl_limit_km` = reach + 5 km.
+- Pilot: 2,158 stations (215,508 results; TCEQ, Louisiana DEQ, Suwannee River WMD, USGS, FDEP,
+  NPS) on the sample rivers. The Neches reach (35.2 km) matches its hand-set override (+35 km).
+  Lower Atchafalaya has no station in its exposed reach and so no exposed pixels.
+- Outputs: `data/salinity/river_evidence.csv`, `stations.csv`, `override_candidates.csv`
+  (12 rivers with salt measured > 10 km above the edge, to review for `river_overrides.csv`).
+- Not yet used: CRMS (Louisiana; form downloads only), NERRS, NOAA, USGS continuous sondes;
+  nothing for the Pacific yet.
+
 ## 6. Sensitivity analyses (fixed list)
 
 | # | Analysis | Pilot status |
@@ -305,6 +352,8 @@ per-river KS test combined with Fisher's method. Apply BH control across the fam
 | 9 | Without the per-river overrides | to do |
 | 10 | Survey-weighted vs unweighted fit | scaled run only |
 | 11 | Leave-one-HU4-out influence on the fixed effect | scaled run only |
+| 12 | Salinity-evidence rule: substantiated / not measured fresh / none | done (`docs/run_inputs/drainage.sh`) |
+| 13 | Drainage assignment: catchment vs nearest flowline; inland drop on / off | catchment vs nearest done (`runs/v1/sensitivity_predrain`); inland off to do |
 
 Each analysis is reported as the Δ estimate and its 95% CI, next to the primary estimate.
 
@@ -323,6 +372,7 @@ The pipeline stops with a message if any gate fails. Gates are written by each s
 | 03 | tile ids processed == union of the tile lists given; pixels per tile within 10% of `n_per_tile` | to do |
 | 04 | wells with median > 2 ppt never control; no region with wells and zero exposed pixels (exits 3 in channel mode) | implemented |
 | 04 | rivers with `outlet_salt_km` > 2 km listed; control candidates < 5 km from the edge removed and listed | implemented (review only) |
+| 04 | inland-draining pixels dropped and listed; salinity evidence per river and `snap_method` counts in `qc_04.json` | implemented |
 | 04 | per river, exposed and control counts ≥ the §2.4 minimums; failing rivers listed, not silently dropped | to do |
 | 05 | each analysable river's HUC8 has environment rows for every predictor | to do |
 | model | convergence and no singular fit on the primary model; residual variogram range reported | to do |

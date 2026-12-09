@@ -217,3 +217,17 @@ new distance (`channel_coast_km` keeps the old one). Pass `--salt-edge data/salt
 03. Step 04 reads `config/river_overrides.csv` and writes `qc_04.json`; in channel mode it exits
 with status 3 if a QC gate fails. `docs/run_inputs/salt_fix.sh` reruns everything after the fix.
 
+
+## Drainage and salinity-evidence rules (added 9 Dec 2026)
+
+To rebuild after the salt edge (`pipeline/01f_salt_edge.py`, which also writes `outlet_class`):
+
+```bash
+bash docs/run_inputs/drainage.sh
+```
+
+It re-extracts seeds 0–2 with `--nhd-raw data/raw` (catchment drainage assignment), tags the loss
+zone, pulls Water Quality Portal salinity into `data/salinity/` (`pipeline/01g_salinity_evidence.py`,
+cached per HUC8; needs www.waterqualitydata.us on the network allowlist), then reruns the stats
+grid and main stats. `STATS_ONLY=1 bash docs/run_inputs/drainage.sh` reruns only the stats.
+Pre-rule outputs: `runs/v1/sensitivity_predrain`, `runs/v1/drainage/before`.
