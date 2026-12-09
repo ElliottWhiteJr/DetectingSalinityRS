@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();
+const f='file://'+process.cwd()+'/out/index.html';
+let p=await b.newPage({viewport:{width:1280,height:900}}); await p.goto(f); await p.waitForTimeout(1500);
+await p.screenshot({path:'shot_top.png'});
+const w=await p.evaluate(()=>document.documentElement.scrollWidth); console.log('scrollWidth',w);
+await p.evaluate(()=>document.querySelector('#hypotheses').scrollIntoView()); await p.waitForTimeout(300); await p.screenshot({path:'shot_hyp.png'});
+p=await b.newPage({viewport:{width:390,height:844}}); await p.goto(f); await p.waitForTimeout(1000);
+await p.screenshot({path:'shot_phone.png'}); console.log('phone scrollWidth',await p.evaluate(()=>document.documentElement.scrollWidth));
+p=await b.newPage(); await p.goto(f); await p.waitForTimeout(1500); await p.emulateMedia({media:'print'});
+await p.pdf({path:'out/results.pdf',format:'Letter',printBackground:true,margin:{top:'0.6in',bottom:'0.6in',left:'0.6in',right:'0.6in'}});
+await b.close();})();

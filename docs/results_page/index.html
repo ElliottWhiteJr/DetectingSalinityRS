@@ -1,0 +1,201 @@
+<title>Coastal Swamp Salinity Results</title>
+<meta name="claude:search" content="A research results report on detecting saltwater intrusion in coastal floodplain swamp forests across Gulf and Atlantic basins from Landsat EVI. It reads as a scientific write-up with maps, statistical figures and tables of hypothesis tests, well calibration and environmental drivers. Also called a results summary or manuscript draft.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a scientific results report read by co-authors
+   IDEA a journal article proof: finding first, figures with numbered captions, ruled tables
+   PICTURE Figure 1 study-area map at full width under the finding
+   COLOUR white ground, cypress green ink-led, brackish amber accent for salinity
+   TYPE Schibsted Grotesk headings + Source Serif 4 text
+   LAYOUT laptop: title and finding across top, key figures in one ruled row, map beneath; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1410);--ink:light-dark(#0f1a14,#e6eee8);--mute:light-dark(#4a5a50,#9fb2a6);--rule:light-dark(#d5ded8,#2a3a30);--green:light-dark(#1f6b45,#6fcf97);--band:light-dark(#e9f4ee,#13241a);--amber:light-dark(#b5620a,#f2a65a);--fig:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Source Serif 4",Georgia,serif;overflow-x:clip;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--band);padding-block:clamp(28px,4vw,56px) 28px;border-bottom:1px solid var(--rule)}
+h1,h2,h3,caption,th,.kf,figcaption,.note,nav{font-family:"Schibsted Grotesk",system-ui,sans-serif}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 14px;color:var(--ink)}
+.lede{font-size:19px;max-width:68ch;margin:0 0 22px}
+.meta{font-family:"Schibsted Grotesk",sans-serif;font-size:14px;color:var(--mute);margin:0 0 20px}
+.kfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));border-top:2px solid var(--ink);margin:0}
+.kf{padding:12px 14px 4px 0;border-right:1px solid var(--rule)}
+.kf:last-child{border-right:0}
+.kf b{display:block;font-size:clamp(26px,3vw,34px);font-weight:800;color:var(--green);line-height:1.1;white-space:nowrap}
+.kf span{font-size:14px;color:var(--mute);line-height:1.35;display:block}
+nav{font-size:14px;padding-block:14px;border-bottom:1px solid var(--rule)}
+nav .wrap{display:flex;flex-wrap:wrap;gap:6px 18px}
+nav a{color:var(--green);white-space:nowrap;text-decoration:none}
+nav a:hover{text-decoration:underline}
+main section{padding-block:36px 8px;border-bottom:1px solid var(--rule)}
+h2{font-size:28px;line-height:1.15;letter-spacing:-.01em;font-weight:800;margin:0 0 14px}
+h3{font-size:19px;font-weight:600;margin:24px 0 8px}
+p{max-width:70ch;margin:0 0 14px}
+figure{margin:22px 0 26px}
+figure img{display:block;width:100%;height:auto;background:var(--fig);border:1px solid var(--rule);border-radius:2px}
+figcaption{font-size:14px;line-height:1.5;color:var(--mute);margin-top:8px;max-width:80ch}
+.scroll{overflow-x:auto;margin:18px 0 22px}
+table{border-collapse:collapse;font-family:"Schibsted Grotesk",sans-serif;font-size:14px;width:100%;margin:18px 0 22px}
+.scroll table{margin:0}
+caption{text-align:left;font-weight:600;font-size:15px;padding-bottom:8px;caption-side:top}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:6px 10px 6px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:6px 10px 6px 0;font-variant-numeric:tabular-nums;vertical-align:top}
+td strong{color:var(--green)}
+.note{font-size:14px;color:var(--mute);max-width:80ch}
+.yes{color:var(--green);font-weight:600}.no{color:var(--amber);font-weight:600}
+footer{font-family:"Schibsted Grotesk",sans-serif;font-size:14px;color:var(--mute);padding-block:28px 48px}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:6px 6px 6px 0}.kf{border-right:0;border-bottom:1px solid var(--rule)}}
+@media print{header{background:none}nav{display:none}section{break-inside:auto}figure,table{break-inside:avoid}body{font-size:12pt}}
+.pair{display:grid;gap:24px}
+@media(min-width:900px){.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+</style>
+
+<header><div class="wrap">
+<p class="meta">Results draft · Gulf and Atlantic scaling of White &amp; Kaplan (2021) · 125 Landsat tiles, epochs 1986–2025 · 9 December 2026</p>
+<h1>Salinity leaves a measurable mark on swamp-forest EVI within each region</h1>
+<p class="lede">Across 26 porewater wells, more saline swamps are less green than their upstream river control within each region (within-region ρ = −0.50 for median EVI, −0.65 for growing-season EVI). Across 21 river control units from Florida to Texas, exposed swamp near the coast has a different EVI distribution from its control in 86% of units, and its EVI is falling in 71%. No basin-scale environmental driver stands out beyond chance yet.</p>
+<p class="note">Revised 9 Dec 2026: now 125 tiles, adding 12 Louisiana and Texas rivers chosen for their coastal swamp rather than for wells. All tiles' pixel samples were redrawn with a fixed per-tile seed (see the sampling note under Table S1). Earlier versions used 49, then 70, tiles.</p>
+<div class="kfs">
+<div class="kf"><b>−0.65</b><span>growing-season EVI vs salinity, within regions (p = 0.001, n = 26 wells)</span></div>
+<div class="kf"><b>21</b><span>river control units with ≥ 10 exposed and ≥ 10 control pixels, up from 4</span></div>
+<div class="kf"><b>71%</b><span>of units where exposed EVI is falling (H2A)</span></div>
+<div class="kf"><b>0.62</b><span>basin-held-out AUC for predicting 1996–2021 swamp loss (with phenology)</span></div>
+</div>
+</div></header>
+<nav><div class="wrap"><a href="#study-area">Study area</a><a href="#methods">Methods</a><a href="#hypotheses">Hypothesis tests</a><a href="#basin-drivers">Basin drivers</a><a href="#final-calibration">Well calibration</a><a href="#env-trends">Environment</a><a href="#well-drivers">Well drivers</a><a href="#well-calibration">Interim checks</a></div></nav>
+
+<main><div class="wrap">
+<section id="study-area">
+<h2>Study area</h2>
+<p>The analysis covers coastal floodplain swamps across 554 HUC8 basins draining to the Gulf of Mexico and the Atlantic, from south Texas to Maine. Swamps are processed on a grid of 7.7-km Landsat tiles. Twelve tiles contain the porewater-salinity wells in three regions (Big Bend and Suwannee River, FL; Barataria Basin, LA; Neches River, TX). Fifty-eight upstream tiles provide the freshwater river controls.</p>
+<figure><img src="fig1_study_area.png" alt="Map of the Gulf and Atlantic coastal basins with swamp-forest cover per tile, and three regional insets showing swamp forest persistence and loss, rivers, tiles and wells coloured by salinity.">
+<figcaption>Figure 1. Study area. A) Study HUC8 basins, with each 7.7-km processing tile shaded by its 1996 swamp-forest cover (C-CAP palustrine forest, log scale). Red: well tiles (n = 12). Blue: upstream control tiles (n = 58). B–D) Well regions, showing 1996 swamp forest that persisted to 2021 (green) or was lost by 2021 (orange), NHDPlus HR rivers of stream order ≥ 3, tile outlines, and wells coloured by median porewater salinity (2015–18).</figcaption></figure>
+<p class="note">Added 9 Dec 2026, not yet on the map: 55 tiles on 12 Louisiana and Texas rivers (19 coastal tiles with exposed swamp and 36 upstream control tiles), chosen by pipeline/01c_coastal_rivers.py for their forested wetland within 10 km of the coast, without reference to wells.</p>
+</section>
+
+<section id="methods">
+<h2>Methods follow the 2021 workflow, with river controls in place of field transects</h2>
+<p>Each Landsat Collection 2 Level-2 scene is cloud-masked, converted to EVI, and stacked into four 10-year epochs (1986–95 to 2016–25). A harmonic curve fitted to each swamp pixel gives the phenometrics: median, growing-season and dormant-season EVI, their ratio, amplitude and trend. Each swamp pixel is snapped to its NHDPlus HR river. Its along-channel distance to the coast then sorts it as exposed (≤ 10 km), control (≥ 25 km and above the river's threshold) or intermediate.</p>
+<figure><img src="fig3_methods.png" alt="Eight-panel methods figure: Landsat scene, cloud mask, EVI, epoch stack, upstream and downstream EVI time series with harmonic fits, phenometrics, a river-control map and EVI distributions.">
+<figcaption>Figure 3. Workflow on the Suwannee well tile. A–C) One Landsat 8 scene (4 June 2018), its cloud mask (41% masked) and EVI. D) The same steps repeated for every scene in each epoch (about 150–700 scenes). E) EVI time series and harmonic fits for an upstream reference well (MS1) and a downstream well (T1W1), 2016–25. F) Phenometrics from the fitted average year. G) River controls: sampled swamp pixels coloured by along-channel distance to the coast, with control and exposed pixels and wells marked. H) Median-EVI distributions of control and exposed pixels.</figcaption></figure>
+</section>
+
+<section id="hypotheses">
+<h2>Florida reproduces most of the 2021 pattern, and the new Louisiana and Texas rivers mostly agree</h2>
+<p>The regional tests compare exposed (downstream) swamp with the control (upstream) swamp of the same river, as in the 2021 paper. Three hypotheses hold in both Florida regions: the exposed EVI distribution differs from the control (H1B), exposed EVI is trending down (H2A), and exposed swamp has lower growing-season EVI (H3A). On the Suwannee, exposed swamp is less green than its control (median −0.034, growing season −0.070) and its seasonal ratio has fallen further than the control's (H3D), but its median has not changed between the first and last epochs. In Big Bend, exposed and control swamp have about the same median EVI, yet the exposed swamp is the one changing: its median fell by 0.018 between epochs (H2C), and its growing-season to dormant-season ratio is lower (H3C, −0.26).</p>
+<div class="scroll"><table><caption>Table 3. Hypothesis tests by region, epoch 2016–2025 (changes 1986–95 → 2016–25)</caption><thead><tr><th>Hypothesis</th><th>Suwannee</th><th>Big Bend</th><th>Support (%)</th></tr></thead><tbody><tr><td>H1A: median EVI down &lt; up</td><td><span class="yes">Yes</span></td><td><span class="no">No</span></td><td>50</td></tr><tr><td>H1B: EVI distribution down ≠ up</td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><strong>100*</strong></td></tr><tr><td>H2A: slope EVI down &lt; 0</td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><strong>100*</strong></td></tr><tr><td>H2C: median EVI down, last &lt; first epoch</td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td><td>50</td></tr><tr><td>H2B: EVI down:up gap widens</td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>0</td></tr><tr><td>H3A: median EVI GS down &lt; up</td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><strong>100*</strong></td></tr><tr><td>H3B: median EVI DS down &gt; up</td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td><td>50</td></tr><tr><td>H3C: median EVI GS:DS down &lt; up</td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td><td>50</td></tr><tr><td>H3D: change in GS:DS down &lt; up</td><td><span class="yes">Yes</span></td><td><span class="no">No</span></td><td>50</td></tr><tr><td>All Correct (%)</td><td>56</td><td>67</td><td>61</td></tr><tr><td>Best Supported (%)ᵃ</td><td>100</td><td>100</td><td>100</td></tr></tbody></table></div>
+<p class="note">Yes / No: supported at α = 0.05 (one-sided Wilcoxon, or KS for H1B). Bold: supported in ≥ 75% of columns. Pixel counts (control / exposed): Suwannee 1,287 / 138, Big Bend 1,648 / 331. Louisiana (Barataria) and Neches are left out of the table: their wells and sampled swamp lie 48–71 km upriver along the channel, beyond the 10 km exposed limit, so every sampled pixel there is control or intermediate. Those wells are still scored against their control in the well calibration below.</p>
+<figure><img src="fig4_regional_kde.png" alt="Four density plots of median EVI, upstream in blue and downstream in red, for Suwannee, Big Bend, SE Louisiana and Neches; the last two show upstream only.">
+<figcaption>Figure 4. Median EVI (2016–25) of control (upstream, blue) and exposed (downstream, red) swamp by region, with medians (dashed) and median ± MAD. SE Louisiana and Neches have no exposed pixels.</figcaption></figure>
+<figure><img src="fig5_epoch_series.png" alt="Four panels of epoch medians with interquartile bars from 1990 to 2020 for upstream and downstream swamp by region.">
+<figcaption>Figure 5. Epoch medians (bars: interquartile range) of median EVI by region. Δmedian is the change from the first to the last epoch, with its Wilcoxon p-value.</figcaption></figure>
+<div class="pair">
+<figure><img src="fig6_pooled.png" alt="Pooled epoch series, average-year curves and EVI distributions for upstream and downstream swamp.">
+<figcaption>Figure 6. All regions pooled. A) Epoch series: exposed swamp fell by 0.010 (p = 2e−7); control swamp did not change (−0.001, p = 0.23). B) Average year: exposed swamp has a flatter seasonal cycle, with higher dormant-season and lower growing-season EVI. C) Distributions (n = 6,016 control / 469 exposed).</figcaption></figure>
+<figure><img src="fig7_region_kde.png" alt="Two density plots comparing regions, upstream and downstream.">
+<figcaption>Figure 7. Median-EVI distributions by region for A) control and B) exposed swamp, with the pooled distribution in black. Control swamp differs more between regions than exposed swamp does.</figcaption></figure>
+</div>
+<h3>Across control units</h3>
+<p>With the 55 Louisiana and Texas tiles in, 21 river and HUC6 control units have at least 10 exposed and 10 control pixels, up from 4. Seventeen are in Louisiana and Texas, including all 12 new rivers, which were chosen for their swamp near the coast rather than for wells. H1B holds in 86% of units, and H2A (falling exposed EVI) and H3A (lower growing-season EVI) in 71%. H1A, lower exposed median EVI, holds in 62%. The change hypotheses (H2B, H2C, H3D) and the dormant-season hypothesis (H3B) hold in fewer than a third.</p>
+<div class="scroll"><table><caption>Table S1. Hypothesis support across river and HUC6 control units with ≥ 10 control and ≥ 10 exposed pixels (21 units, 125 tiles)</caption><thead><tr><th>Hypothesis</th><th>Units tested</th><th>Supported</th><th>Support (%)</th></tr></thead><tbody><tr><td>H1A: median EVI down &lt; up</td><td>21</td><td>13</td><td>62</td></tr><tr><td>H1B: EVI distribution down ≠ up</td><td>21</td><td>18</td><td><strong>86*</strong></td></tr><tr><td>H2A: slope EVI down &lt; 0</td><td>21</td><td>15</td><td>71</td></tr><tr><td>H2C: median EVI down, last &lt; first epoch</td><td>21</td><td>5</td><td>24</td></tr><tr><td>H2B: EVI down:up gap widens</td><td>21</td><td>5</td><td>24</td></tr><tr><td>H3A: median EVI GS down &lt; up</td><td>21</td><td>15</td><td>71</td></tr><tr><td>H3B: median EVI DS down &gt; up</td><td>21</td><td>6</td><td>29</td></tr><tr><td>H3C: median EVI GS:DS down &lt; up</td><td>21</td><td>10</td><td>48</td></tr><tr><td>H3D: change in GS:DS down &lt; up</td><td>21</td><td>4</td><td>19</td></tr></tbody></table></div>
+<p class="note">Sampling note: until 9 Dec 2026, step 03 drew all tiles' pixels from one random stream, so adding tiles changed which pixels were drawn in existing tiles. Each tile now has its own fixed seed. The redraw flipped one call, Suwannee H3C (p went from below 0.05 to 0.13), so results near p = 0.05 should be read as sensitive to the pixel draw.</p>
+</section>
+<section id="basin-drivers">
+<h2>Basin drivers: with 22 units, no environmental driver stands out beyond chance</h2>
+<p>With the Louisiana and Texas rivers in, 22 control units have both exposed and control pixels in 2016–25, across 12 HUC8s with environment data, so the basin-driver analysis (stats/07_basin_drivers.R) could run for the first time. It relates three unit-level responses (hypothesis support, and the exposed swamp's median-EVI and GS:DS departures from control) to 12 environmental predictors each: rainfall, drought and storm trends, discharge, gage-height, conductance and groundwater trends, drainage density, the share of anthropogenic channels, elevation and channel distance. Each test uses a spatial model (GLS with an exponential correlation and nugget) when the residuals are spatially correlated.</p>
+<p>Four of the 36 tests have p &lt; 0.05, about twice the two expected by chance. The median-EVI departure is more negative in units with more land below 2 m (ρ = −0.39), with exposed swamp farther up the channel (ρ = −0.63), and with lower drainage density (ρ = +0.30); 16 units have this response. Hypothesis support is higher where the depth to groundwater is increasing, that is, where the water table is falling (ρ = +0.48, 19 units). None survives a correction for 36 tests, and the conductance trend, the most direct salinity proxy, is available for only 9 units. The driver question needs the larger, randomly sampled set of rivers in the workflow spec (docs/WORKFLOW_SPEC.md).</p>
+<div class="scroll"><table><caption>Table S2. Hypothesis support under two exposure definitions (all 22 units with any exposed pixels; Table S1 requires ≥ 10)</caption>
+<thead><tr><th>Hypothesis</th><th>Distance: exposed ≤ 10 km (%)</th><th>Loss zone: within 1 km of coastal swamp loss (%)</th></tr></thead><tbody>
+<tr><td>H1A: median EVI down &lt; up</td><td>50</td><td>50</td></tr>
+<tr><td>H1B: EVI distribution down ≠ up</td><td><strong>86*</strong></td><td><strong>77*</strong></td></tr>
+<tr><td>H2A: slope EVI down &lt; 0</td><td>68</td><td>68</td></tr>
+<tr><td>H2B: EVI down:up gap widens</td><td>23</td><td>36</td></tr>
+<tr><td>H2C: median EVI down, last &lt; first epoch</td><td>23</td><td>27</td></tr>
+<tr><td>H3A: median EVI GS down &lt; up</td><td>68</td><td>50</td></tr>
+<tr><td>H3B: median EVI DS down &gt; up</td><td>27</td><td>36</td></tr>
+<tr><td>H3C: median EVI GS:DS down &lt; up</td><td>55</td><td>59</td></tr>
+<tr><td>H3D: change in GS:DS down &lt; up</td><td>18</td><td>14</td></tr>
+</tbody></table></div>
+<p class="note">Loss zone (sensitivity run, stats/04_river_controls.R --control-by zone): C-CAP 1996 forested wetland (class 13) that is another class in 2021, in patches of at least 4 pixels and within 20 km of the coastline. Coast-wide, 7,676 km² of the 64,869 km² of 1996 swamp changed class: 3,421 km² to scrub-shrub, 2,319 km² to marsh, 1,783 km² to development, agriculture or other land, and 152 km² to water or shore. Exposed swamp lies within 1 km of a coastal loss patch; controls are the usual upstream controls, more than 2 km from any loss. The zone is built from the outcome (1996–2021 loss), so it describes the swamp that survived next to loss and is not used for the early-warning test.</p>
+</section>
+
+<section id="final-calibration">
+<h2>Well calibration: the salinity signal holds within regions</h2>
+<p>With the 58 upstream control tiles in, all 26 wells now have a river control, including the four Aucilla and two Econfina wells that had none before. Within each region, more saline wells sit in less green forest relative to their control. The Suwannee and Neches wells sit a median 0.09 and 0.13 EVI below their controls, while the Big Bend wells sit close to theirs (median +0.01, range −0.02 to +0.08). Those offsets between regions blur the pooled correlation for median EVI (ρ = −0.30, p = 0.14). A test that compares wells only within their own region recovers the signal: median EVI ρ = −0.50 (p = 0.018) and growing-season EVI ρ = −0.65 (p = 0.001).</p>
+<figure><img src="wells_calibration.png" alt="Two scatter plots of departure from control against well salinity on a log scale, coloured by region, with a fitted line per region; most lines slope downward.">
+<figcaption>Figure 10. Departure from the river control (well pixel minus control median, 2016–25) against median porewater salinity at each well: A) median EVI, B) growing-season EVI. Lines: least-squares fit within each region. Dashed line: no departure.</figcaption></figure>
+<div class="scroll"><table>
+<caption>Table 4. Well salinity against departure from control, 2016–2025 (n = 26 wells)</caption>
+<thead><tr><th>Metric</th><th>Pooled Spearman ρ (p)</th><th>Within-region ρ (permutation p)</th><th>Mixed-model slope per ln(ppt) (p)</th></tr></thead>
+<tbody><tr><td>Median EVI (p50)</td><td>−0.30 (0.14)</td><td><strong>−0.50 (0.018)*</strong></td><td><strong>−0.02 (0.011)*</strong></td></tr><tr><td>Growing-season EVI</td><td><strong>−0.41 (0.039)*</strong></td><td><strong>−0.65 (0.001)*</strong></td><td><strong>−0.04 (0.0046)*</strong></td></tr><tr><td>Dormant-season EVI</td><td>−0.11 (0.58)</td><td>0.10 (0.65)</td><td>−0.00 (0.6)</td></tr><tr><td>GS:DS ratio</td><td>−0.35 (0.083)</td><td><strong>−0.46 (0.03)*</strong></td><td><strong>−0.12 (0.042)*</strong></td></tr><tr><td>Amplitude</td><td><strong>−0.44 (0.025)*</strong></td><td><strong>−0.55 (0.0088)*</strong></td><td><strong>−0.01 (0.012)*</strong></td></tr></tbody></table></div>
+<p class="note">* p &lt; 0.05. Within-region ρ: Spearman correlation of ranks centred within each region; its p comes from 4,999 permutations of departures within regions. Mixed model: departure ~ ln(salinity) with a random intercept for region (nlme). The Big Bend wells sit nearest the coast (3.5–17.5 km along the channel) but have the weakest departures; their controls are slightly less green (median 0.41) than the Suwannee's (0.43). The dormant-season EVI shows no salinity signal at any scale. Early-warning skill rose from chance (AUC 0.45–0.49 on the well tiles alone) to a basin-held-out AUC of 0.59 for predicting 1996–2021 swamp loss from setting on all 125 tiles (n = 55,904 pixels, 3,327 lost), and 0.62 with phenology added. Sources: runs/v1/stats/wells_calibration.csv and wells_calibration_within_region.csv.</p>
+</section>
+<section id="env-trends">
+<h2>Environmental trends in the well regions, 1980–2025</h2>
+<p>Winter (Oct–Mar) rainfall declined in Big Bend–Suwannee (−3.7 mm/yr, p = 0.01) and Barataria (−3.6 mm/yr, p = 0.03), about 25% over 46 years. It did not change significantly on the Neches. Drought (PDSI) drifted drier everywhere but not significantly. Tropical storms passing within 100 mi became more frequent in Big Bend–Suwannee (+40% per decade, p = 0.03). At USGS sites, gage height rose at about a third of gages. Groundwater depth changed at about half of wells, deepening in some places and shallowing in others. Measured river salinity showed no trend at any of 11 sites.</p>
+<figure><img src="fig8_env_trends.png" alt="Six panels: regional time series of winter rainfall, PDSI and storm counts with trend lines, dot plots of USGS site trend slopes, and bars of the share of sites with significant trends.">
+<figcaption>Figure 8. Environmental trends. A–C) Regional means of the HUC8 series (thin lines) for Oct–Mar rainfall (nClimGrid), annual PDSI (climate divisions, area-weighted) and tropical storms (≥ 34 kt, IBTrACS) within 100 mi. Thick lines show the Sen slope (A, B) or a 10-yr running mean (C); solid where the Mann–Kendall p &lt; 0.05. The storm change per decade is from a quasi-Poisson fit. D, E) Sen slopes at USGS sites (filled: p &lt; 0.05; bar: median). Groundwater depth is below land surface, so a positive slope means a deeper water table. F) Share of sites with significant rising or falling trends.</figcaption></figure>
+</section>
+
+<section id="well-drivers">
+<h2>What drives the well records</h2>
+<p>Each well has a salinity and water-level sensor about 1 m below the soil surface; water level is referenced to the soil surface (0 = surface, positive = standing water), and days when the water table fell to the sensor are removed in QC. Well water level tracks the river and rain within a day. Porewater salinity does not respond to day-to-day river or rain variability; it rises in pulses with storm surge and drains back over weeks. Prewhitened cross-correlations, tested against a circular-shift null that corrects for choosing the best lag, link water level to river discharge, stage or rain at 69% of well–driver pairs, nearly all at lags of 0–1 day. The same tests link salinity at 6% of pairs, which is what chance alone gives. Without the autocorrelation and lag corrections, 78% of the salinity pairs would have looked significant.</p>
+<p>The one clear salinity driver in the record is storm surge. Hurricane Hermine (2 September 2016) flooded the Suwannee wells 53–120 cm above the soil surface and the Big Bend wells 81–174 cm. Salinity at three Suwannee wells (T1W2, T2W1, T2W2) jumped from under 1 ppt to about 17 ppt, close to the 17.6 ppt logger ceiling, so the true peak may have been higher. It took 30–60 days to drain back; 5 of 8 wells changed significantly against random dates. Hurricane Michael (2018) raised Big Bend salinity by about 1.8 ppt. Hurricane Harvey (2017) flooded the Neches wells 4.8–5.9 m above the soil surface but did not change salinity, because that flood was fresh water.</p>
+<p>Across wells, salinity falls with distance to the coast and along the channel within each region (mixed model with a region intercept, p ≈ 0.001), but not across regions. The Neches wells, about 50 km inland, are as salty as Suwannee wells 1–5 km from the coast. Salinity is spatially clustered (Moran's I = 0.36, p = 0.004). The EVI–salinity calibration residuals are not (I = −0.05, p = 0.5), so that relation is not an artifact of wells clustering by region.</p>
+<figure><img src="fig9_well_drivers.png" alt="Four panels: share of wells with significant daily links for salinity versus water level by driver; median cross-correlation by lag; salinity and water level through Hurricane Hermine; salinity against distance to coast by region.">
+<figcaption>Figure 9. Drivers of the well records, 2015–2018. A) Share of wells with a significant prewhitened cross-correlation (lags 0–60 d, circular-shift null). Dashed line: 5% expected by chance. B) Median prewhitened cross-correlation by lag. Grey band: 95% limits. C) Porewater salinity at ~1 m depth (each Suwannee well) and median water level above the soil surface around Hurricane Hermine. D) Median salinity against distance to coast, with within-region fits. River gages are the nearest USGS sites in the same HUC8; daily rain is from nClimGrid-daily.</figcaption></figure>
+<p class="note">For the basin scale, the drivers above (surge exposure, winter-rain decline, drainage alteration, low-lying land) are tested against where each hypothesis holds, with spatial GLS and a check of whether disagreeing basins fall outside the conditions the wells sample. That part runs once the upstream control tiles finish.</p>
+</section>
+
+<section id="well-calibration">
+<h2>Interim check: well calibration on the corrected well tiles</h2>
+<p class="note">Run before the 58 upstream control tiles were added, with controls from the 12 well tiles only. Superseded by the full-run calibration above; kept as the record of the token and snapping fixes.</p>
+<p>Forest at more saline wells has lower EVI than its upstream river control. Using the corrected well tiles, median porewater salinity (2015–2018) correlates with the 2016–2025 departure from the control in median EVI (Spearman ρ = −0.75, p = 0.0001) and in growing-season EVI (ρ = −0.61, p = 0.004), across 20 wells. Before the fixes only 10 wells could be scored and neither correlation reached p &lt; 0.05.</p>
+<figure><img src="wells_calibration_corrected.png" alt="Two scatter plots of well salinity (log scale) against EVI minus control, coloured by region; both decline with salinity.">
+<figcaption>Figure W1. Departure from the river control (well minus control, 2016–2025) against median porewater salinity at each well: A) median EVI, B) growing-season EVI. Dashed line: no departure.</figcaption></figure>
+<div class="scroll"><table>
+<caption>Table W1. Spearman correlation of well salinity with departure from control (2016–2025)</caption>
+<thead><tr><th>Metric</th><th>Before: n</th><th>Before: ρ (p)</th><th>Corrected: n</th><th>Corrected: ρ (p)</th></tr></thead>
+<tbody>
+<tr><td>Median EVI (p50)</td><td>10</td><td>−0.57 (0.087)</td><td>20</td><td><strong>−0.75 (0.0001)*</strong></td></tr>
+<tr><td>Growing-season EVI</td><td>10</td><td>−0.60 (0.065)</td><td>20</td><td><strong>−0.61 (0.004)*</strong></td></tr>
+<tr><td>Dormant-season EVI</td><td>10</td><td>0.19 (0.60)</td><td>20</td><td>−0.37 (0.11)</td></tr>
+<tr><td>GS:DS ratio</td><td>10</td><td>−0.43 (0.21)</td><td>20</td><td>−0.42 (0.069)</td></tr>
+<tr><td>Amplitude</td><td>10</td><td>−0.63 (0.052)</td><td>20</td><td>−0.44 (0.051)</td></tr>
+</tbody></table></div>
+<p class="note">* p &lt; 0.05. The gain from 10 to 20 wells combines two fixes. The token fix restored the recent epochs at the Suwannee reference wells (MS1, MS2). The NHDPlus snapping fix placed all ten Suwannee wells on one river system with a control; before, they were assigned to a system without one. For the ten wells scored in both runs, departures moved by 0.01–0.03 at most. The four Aucilla wells and two Econfina wells still have no river control and are excluded. Controls in this check come from the 12 well tiles only; the full run adds 58 upstream control tiles. Early-warning skill (basin-held-out AUC) stays at chance, 0.45–0.49, until those tiles are in. Source: runs/cal_fix/stats/wells_calibration.csv and wells_departures.csv.</p>
+</section>
+
+<section id="token-fix">
+<h2>Data-quality check: well tiles before and after the token fix</h2>
+<p>The first run lost Landsat band reads silently when Planetary Computer access tokens expired mid-tile. After chunked re-signing was added, all 12 well tiles were reprocessed and compared pixel-for-pixel with the earlier output. Eight tiles were byte-identical in every epoch. Four were not: the two Neches (Texas) tiles had kept only about a quarter of their 2016–2025 scenes, and the Suwannee (MS1/MS2) and Econfina tiles had no usable 2006–2015 or 2016–2025 data at all. Pre-2006 epochs were unchanged everywhere. The statistics on this page use the corrected tiles.</p>
+<div class="scroll"><table>
+<caption>Table Q1. Tile-level change (per-pixel medians over each 256 × 256-pixel tile)</caption>
+<thead><tr><th>Tile</th><th>Area</th><th>Epoch</th><th>Observations, before → after</th><th>Median EVI change</th><th>GS:DS change (MAD)</th></tr></thead>
+<tbody>
+<tr><td>r102_c23</td><td>Neches (Texas)</td><td>2016–2025</td><td>77 → 316 (+310%)</td><td>−0.009 (r = 0.98)</td><td>0.21</td></tr>
+<tr><td>r102_c24</td><td>Neches (Texas)</td><td>2016–2025</td><td>76 → 322 (+324%)</td><td>−0.006 (r = 0.98)</td><td>0.19</td></tr>
+<tr><td>r104_c163</td><td>Suwannee</td><td>2006–2015, 2016–2025</td><td>empty → 243, 242</td><td colspan="2">newly filled</td></tr>
+<tr><td>r110_c151</td><td>Econfina</td><td>2006–2015, 2016–2025</td><td>empty → 203, 238</td><td colspan="2">newly filled</td></tr>
+<tr><td>8 other tiles</td><td>—</td><td>all</td><td>identical</td><td>0</td><td>0</td></tr>
+</tbody></table></div>
+<div class="scroll"><table>
+<caption>Table Q2. Well-level change (3 × 3-pixel median at each well; 13 of 52 well-epochs changed)</caption>
+<thead><tr><th>Well</th><th>Epoch</th><th>Observations</th><th>Median EVI</th><th>Amplitude</th><th>GS:DS</th></tr></thead>
+<tbody>
+<tr><td>Lake Bayou</td><td>2016–2025</td><td>80 → 316</td><td>0.304 → 0.325</td><td>0.098 → 0.098</td><td>2.00 → 1.88</td></tr>
+<tr><td>Lake Bayou Surface</td><td>2016–2025</td><td>80 → 317</td><td>0.309 → 0.322</td><td>0.109 → 0.100</td><td>2.22 → 1.98</td></tr>
+<tr><td>Ten Mile</td><td>2016–2025</td><td>73 → 307</td><td>0.235 → 0.255</td><td>0.101 → 0.084</td><td>2.39 → 2.07</td></tr>
+<tr><td>Ten Mile Test</td><td>2016–2025</td><td>78 → 314</td><td>0.331 → 0.314</td><td>0.115 → 0.108</td><td>2.43 → 2.10</td></tr>
+<tr><td>Lower Cypress Tract</td><td>2016–2025</td><td>78 → 313</td><td>0.335 → 0.330</td><td>0.100 → 0.100</td><td>1.99 → 1.86</td></tr>
+<tr><td>MS1</td><td>2006–15 / 2016–25</td><td>none → 255 / 263</td><td>— → 0.380 / 0.344</td><td>— → 0.181 / 0.181</td><td>— → 2.73 / 2.86</td></tr>
+<tr><td>MS2</td><td>2006–15 / 2016–25</td><td>none → 241 / 232</td><td>— → 0.361 / 0.355</td><td>— → 0.147 / 0.148</td><td>— → 2.33 / 2.36</td></tr>
+<tr><td>Econ HP</td><td>2006–15 / 2016–25</td><td>none → 194 / 236</td><td>— → 0.483 / 0.442</td><td>— → 0.159 / 0.138</td><td>— → 2.00 / 1.89</td></tr>
+<tr><td>Econ Spur</td><td>2006–15 / 2016–25</td><td>none → 199 / 237</td><td>— → 0.374 / 0.360</td><td>— → 0.040 / 0.026</td><td>— → 1.23 / 1.15</td></tr>
+</tbody></table></div>
+<p class="note">Before the fix, the Neches wells' GS:DS was overstated by 0.12–0.34. The Suwannee upstream reference wells (MS1, MS2) and the Econfina wells were missing their recent epochs entirely. Source tables: runs/v1/stats/qa/well_tiles_before_after.csv and wells_before_after.csv.</p>
+</section>
+
+</div></main><footer><div class="wrap">Figures and tables are generated by the scripts in pipeline/ and stats/ (branch claude/basin-scale-scaffold). Run outputs: runs/v1. Figure numbers follow the 2021 paper where an analogue exists.</div></footer>

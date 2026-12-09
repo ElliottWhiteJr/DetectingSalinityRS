@@ -1,0 +1,18 @@
+<section id="basin-drivers">
+<h2>Basin drivers: with 22 units, no environmental driver stands out beyond chance</h2>
+<p>With the Louisiana and Texas rivers in, 22 control units have both exposed and control pixels in 2016–25, across 12 HUC8s with environment data, so the basin-driver analysis (stats/07_basin_drivers.R) could run for the first time. It relates three unit-level responses (hypothesis support, and the exposed swamp's median-EVI and GS:DS departures from control) to 12 environmental predictors each: rainfall, drought and storm trends, discharge, gage-height, conductance and groundwater trends, drainage density, the share of anthropogenic channels, elevation and channel distance. Each test uses a spatial model (GLS with an exponential correlation and nugget) when the residuals are spatially correlated.</p>
+<p>Four of the 36 tests have p &lt; 0.05, about twice the two expected by chance. The median-EVI departure is more negative in units with more land below 2 m (ρ = −0.39), with exposed swamp farther up the channel (ρ = −0.63), and with lower drainage density (ρ = +0.30); 16 units have this response. Hypothesis support is higher where the depth to groundwater is increasing, that is, where the water table is falling (ρ = +0.48, 19 units). None survives a correction for 36 tests, and the conductance trend, the most direct salinity proxy, is available for only 9 units. The driver question needs the larger, randomly sampled set of rivers in the workflow spec (docs/WORKFLOW_SPEC.md).</p>
+<div class="scroll"><table><caption>Table S2. Hypothesis support under two exposure definitions (all 22 units with any exposed pixels; Table S1 requires ≥ 10)</caption>
+<thead><tr><th>Hypothesis</th><th>Distance: exposed ≤ 10 km (%)</th><th>Loss zone: within 1 km of coastal swamp loss (%)</th></tr></thead><tbody>
+<tr><td>H1A: median EVI down &lt; up</td><td>50</td><td>50</td></tr>
+<tr><td>H1B: EVI distribution down ≠ up</td><td><strong>86*</strong></td><td><strong>77*</strong></td></tr>
+<tr><td>H2A: slope EVI down &lt; 0</td><td>68</td><td>68</td></tr>
+<tr><td>H2B: EVI down:up gap widens</td><td>23</td><td>36</td></tr>
+<tr><td>H2C: median EVI down, last &lt; first epoch</td><td>23</td><td>27</td></tr>
+<tr><td>H3A: median EVI GS down &lt; up</td><td>68</td><td>50</td></tr>
+<tr><td>H3B: median EVI DS down &gt; up</td><td>27</td><td>36</td></tr>
+<tr><td>H3C: median EVI GS:DS down &lt; up</td><td>55</td><td>59</td></tr>
+<tr><td>H3D: change in GS:DS down &lt; up</td><td>18</td><td>14</td></tr>
+</tbody></table></div>
+<p class="note">Loss zone (sensitivity run, stats/04_river_controls.R --control-by zone): C-CAP 1996 forested wetland (class 13) that is another class in 2021, in patches of at least 4 pixels and within 20 km of the coastline. Coast-wide, 7,676 km² of the 64,869 km² of 1996 swamp changed class: 3,421 km² to scrub-shrub, 2,319 km² to marsh, 1,783 km² to development, agriculture or other land, and 152 km² to water or shore. Exposed swamp lies within 1 km of a coastal loss patch; controls are the usual upstream controls, more than 2 km from any loss. The zone is built from the outcome (1996–2021 loss), so it describes the swamp that survived next to loss and is not used for the early-warning test.</p>
+</section>

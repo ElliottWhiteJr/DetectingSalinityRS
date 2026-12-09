@@ -1,6 +1,6 @@
 import re, shutil, pathlib
 S=pathlib.Path(__file__).parent; R=pathlib.Path('/home/user/detectingsalinityrs')
-F=R/'docs/results_page'; M=R/'runs/v1/stats/manuscript'; G=S/'gen' if (S/'gen').exists() else F; O=S/'out'; O.mkdir(exist_ok=True)
+F=R/'docs/results_page'; M=R/'runs/v1/stats/manuscript'; G=S/'gen'; O=S/'out'; O.mkdir(exist_ok=True)
 def frag(p):
     s=p.read_text(encoding='utf-8')
     return re.sub(r'(?<!<div class="scroll">)<table>(.*?)</table>', r'<div class="scroll"><table>\1</table></div>', s, flags=re.S)
