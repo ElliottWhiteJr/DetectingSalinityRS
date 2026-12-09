@@ -320,8 +320,9 @@ per-river KS test combined with Fisher's method. Apply BH control across the fam
 
 ### 5.3 Measured salinity on the analysed rivers (implemented, `pipeline/01g_salinity_evidence.py`)
 
-Source: the Water Quality Portal (USGS NWIS + EPA WQX/STORET), `Salinity` and `Specific
-conductance` from 1990 on, per HUC8 of the sampled rivers; conductance → salinity by PSS-78.
+Sources: the Water Quality Portal (USGS NWIS + EPA WQX/STORET), `Salinity` and `Specific
+conductance` from 1990 on, per HUC8 of the sampled rivers, plus the state and federal
+monitoring networks below; conductance → salinity by PSS-78.
 - Stations: surface channel water only (River/Stream, Stream, Estuary, Canal, Ocean); wells,
   springs, lakes and reservoirs are dropped (they stretched salt reaches 75–200 km upstream in
   the first pass). ≥ 3 results per station. Snapped to the network within 500 m.
@@ -342,8 +343,29 @@ conductance` from 1990 on, per HUC8 of the sampled rivers; conductance → salin
   Lower Atchafalaya has no station in its exposed reach and so no exposed pixels.
 - Outputs: `data/salinity/river_evidence.csv`, `stations.csv`, `override_candidates.csv`
   (12 rivers with salt measured > 10 km above the edge, to review for `river_overrides.csv`).
-- Not yet used: CRMS (Louisiana; form downloads only), NERRS, NOAA, USGS continuous sondes;
-  nothing for the Pacific yet.
+- Other sources pooled with WQP (`pipeline/01h_salinity_sources.py`, station summaries in
+  `data/salinity/sources/<source>.csv`; continuous records reduced to daily means, so n counts
+  days):
+
+  | Source | What | Coast | Stations (≥ 10 results / days) |
+  |---|---|---|---|
+  | CRMS (Louisiana CPRA, CIMS full-table exports) | hourly sondes + discrete surface water; porewater kept separately (`crms_porewater.csv`, context only) | Gulf | 580 |
+  | NOAA CO-OPS | conductivity at tide/PORTS stations | Gulf, Atlantic | 22 |
+  | USGS NWIS daily values (00480, 00095) | continuous sondes | all | 630 |
+  | TWDB Water Data for Texas | coastal datasondes (TWDB, LCRA and partners) | Gulf | 126 |
+  | CDEC (California DWR) | EC sensors ≤ 50 ft elevation (Delta, Bay, coast) | Pacific | 164 |
+  | CEDEN (California Water Boards, data.ca.gov) | discrete salinity / specific conductivity | Pacific | 1,156 |
+  | IOOS ERDDAP (CeNCOOS, SCCOOS, NANOOS) | fixed-station salinity, server-side daily means | Pacific | 120 |
+
+  Counts are stations in the coastal frame (`docs/tables/salinity/inventory_by_source.csv`).
+  Pacific stations are inventoried (`docs/figures/salinity_stations_pacific.png`; 5,091 stations
+  in all 9 Pacific HU4s, WQP included) but not yet matched to rivers: the Pacific has no NHDPlus
+  salt tables or sample tiles yet.
+- Not used: NERRS SWMP (project decision); Washington Ecology EIM (form-only export, refuses
+  scripted access); WQP for Atlantic HUC8s outside the pilot (fetched per sampled HUC8 at scale).
+- Pooling changes the pilot evidence little: 237 CRMS and 39 continuous stations land on the
+  sampled rivers; New Pass (Atchafalaya delta) becomes fresh_measured; the Lower Atchafalaya
+  stays no_data in its exposed reach (all stations from 14 km up read p90 0.2 ppt).
 
 ## 6. Sensitivity analyses (fixed list)
 
