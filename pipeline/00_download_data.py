@@ -209,7 +209,10 @@ def get_nhdplus(out: Path, hu4s, keep_zips=False, force=False):
     print(f"NHDPlus HR ({len(hu4s)} HU4s)")
     d = out / "nhdplus"
     d.mkdir(parents=True, exist_ok=True)
-    coast_path = out / "coastline_gulf_atlantic.gpkg"
+    # CONUS coastline (Pacific too) when present; the Gulf/Atlantic file otherwise
+    coast_path = out / "coastline_conus.gpkg"
+    if not coast_path.exists():
+        coast_path = out / "coastline_gulf_atlantic.gpkg"
     coast = gpd.read_file(coast_path) if coast_path.exists() else None
     for hu4 in hu4s:
         f_net, f_all, f_h12 = (d / f"flowlines_{hu4}.gpkg", d / f"allflow_{hu4}.gpkg",
@@ -228,11 +231,11 @@ def get_nhdplus(out: Path, hu4s, keep_zips=False, force=False):
             gp = next(n for n in zf.namelist() if n.lower().endswith(".gpkg"))
         src = f"/vsizip/{z}/{gp}"
         nhd.build_flowlines(src, coast).to_file(f_net, driver="GPKG")
-        allf = pyogrio.read_dataframe(src, layer="NHDFlowline", columns=["NHDPlusID", "FType", "FCode"])
+        allf = nhd.read_layer(src, layer="NHDFlowline", columns=["NHDPlusID", "FType", "FCode"])
         allf = allf.set_geometry(allf.geometry.force_2d()).to_crs("EPSG:5070")
         allf.columns = [c.lower() if c != "geometry" else c for c in allf.columns]
         allf.to_file(f_all, driver="GPKG")
-        h12 = pyogrio.read_dataframe(src, layer="WBDHU12", columns=["HUC12", "Name", "AreaSqKm"])
+        h12 = nhd.read_layer(src, layer="WBDHU12", columns=["HUC12", "Name", "AreaSqKm"])
         h12 = h12.to_crs("EPSG:5070")
         h12.columns = [c.lower() if c != "geometry" else c for c in h12.columns]
         h12.to_file(f_h12, driver="GPKG")

@@ -45,6 +45,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from swirs import nhd  # noqa: E402
 from swirs.ccap import GridReader  # noqa: E402
 from swirs.grid import CRS, RES, TILE_PX, Tile  # noqa: E402
 from swirs.salt import ESTUARINE, F60, F240, N240, SaltEdge, _dilate, coarse  # noqa: E402
@@ -169,7 +170,7 @@ def coastal_water(gpkg, edge, coastline, link_m=60.0, reach_m=250.0, min_km2=0.0
 
     parts = []
     for layer, codes in (("NHDWaterbody", WATER_WB), ("NHDArea", WATER_AREA)):
-        g = pyogrio.read_dataframe(gpkg, layer=layer, columns=["FType", "AreaSqKm"])
+        g = nhd.read_layer(gpkg, layer=layer, columns=["FType", "AreaSqKm"])
         g = g[g.FType.isin(codes) & (g.AreaSqKm.fillna(0) >= min_km2)]
         parts.append(g)
     w = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs=parts[0].crs).to_crs(CRS)
@@ -217,7 +218,7 @@ def do_hu4(hu, a, edge):
 
     with zipfile.ZipFile(raw) as zf:
         inner = next(n for n in zf.namelist() if n.lower().endswith(".gpkg"))
-    vaa = pyogrio.read_dataframe(f"/vsizip/{raw}/{inner}", layer="NHDPlusFlowlineVAA",
+    vaa = nhd.read_layer(f"/vsizip/{raw}/{inner}", layer="NHDPlusFlowlineVAA",
                                  columns=["NHDPlusID", "HydroSeq", "DnHydroSeq", "PathLength",
                                           "TerminalPa"], read_geometry=False)
     vaa.columns = [c.lower() for c in vaa.columns]

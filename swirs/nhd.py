@@ -31,6 +31,24 @@ VAA_COLS = ["NHDPlusID", "PathLength", "TerminalPa", "LevelPathI", "StreamOrde",
             "Divergence", "HydroSeq", "AreaSqKm"]
 
 
+def read_layer(src, layer, columns=None, **kw):
+    """pyogrio.read_dataframe with case-insensitive column names.
+
+    NHDPlus HR packages from 2023 on use lower-case field names (nhdplusid, ftype ...);
+    earlier ones use mixed case (NHDPlusID, FType ...). Columns come back named as requested.
+    """
+    import pyogrio
+
+    if columns is None:
+        return pyogrio.read_dataframe(src, layer=layer, **kw)
+    have = {f.lower(): f for f in pyogrio.read_info(src, layer=layer)["fields"]}
+    miss = [c for c in columns if c.lower() not in have]
+    if miss:
+        raise KeyError(f"{layer}: no field(s) {miss} in {src}")
+    df = pyogrio.read_dataframe(src, layer=layer, columns=[have[c.lower()] for c in columns], **kw)
+    return df.rename(columns={have[c.lower()]: c for c in columns})
+
+
 def build_flowlines(gpkg, coastline=None, simplify_m=5.0) -> gpd.GeoDataFrame:
     """Reduce one NHDPlus HR HU4 GeoPackage to network flowlines with VAAs.
 
@@ -39,8 +57,8 @@ def build_flowlines(gpkg, coastline=None, simplify_m=5.0) -> gpd.GeoDataFrame:
     """
     import pyogrio
 
-    fl = pyogrio.read_dataframe(gpkg, layer="NHDFlowline", columns=FLOW_COLS[:-1])
-    vaa = pyogrio.read_dataframe(gpkg, layer="NHDPlusFlowlineVAA", columns=VAA_COLS[1:] + ["NHDPlusID"],
+    fl = read_layer(gpkg, layer="NHDFlowline", columns=FLOW_COLS[:-1])
+    vaa = read_layer(gpkg, layer="NHDPlusFlowlineVAA", columns=VAA_COLS[1:] + ["NHDPlusID"],
                                  read_geometry=False)
     fl = fl[fl["FType"].isin(KEEP_FTYPE)]
     fl = fl.merge(vaa, on="NHDPlusID", how="inner")  # network flowlines only
@@ -106,9 +124,9 @@ def merge_distributaries(gpkg, riv, min_ratio=0.5, max_local_ratio=0.25, max_loc
     """
     import pyogrio
 
-    flow = pyogrio.read_dataframe(gpkg, layer="NHDPlusFlow", columns=["FromNHDPID", "ToNHDPID"],
+    flow = read_layer(gpkg, layer="NHDPlusFlow", columns=["FromNHDPID", "ToNHDPID"],
                                   read_geometry=False)
-    vaa = pyogrio.read_dataframe(gpkg, layer="NHDPlusFlowlineVAA",
+    vaa = read_layer(gpkg, layer="NHDPlusFlowlineVAA",
                                  columns=["NHDPlusID", "TerminalPa"], read_geometry=False)
     tp = vaa.set_index("NHDPlusID")["TerminalPa"]
     da = riv.set_index("terminalpa")["outlet_da_km2"]
@@ -217,7 +235,7 @@ def drainage_assign(points: gpd.GeoDataFrame, flowlines: gpd.GeoDataFrame, raw_d
         else:
             with zipfile.ZipFile(raw) as zf:
                 inner = next(n for n in zf.namelist() if n.lower().endswith(".gpkg"))
-            cat = pyogrio.read_dataframe(f"/vsizip/{raw}/{inner}", layer="NHDPlusCatchment",
+            cat = read_layer(f"/vsizip/{raw}/{inner}", layer="NHDPlusCatchment",
                                          columns=["NHDPlusID"]).to_crs(CRS)
             cat.to_parquet(cache)
         bb = pts.total_bounds + np.array([-2000, -2000, 2000, 2000])
