@@ -1,5 +1,5 @@
 <title>Coastal Salinity Summary</title>
-<meta name="claude:search" content="A methods and results write-up for a Landsat EVI study of vegetation change downstream versus upstream of the salt-water edge on coastal rivers. It reads like a report: a headline chart of hypothesis support, then sections on the study frame, drainage screening, measured salinity evidence, groundwater context and results, each with maps and figures. Also known as a progress report or analysis summary.">
+<meta name="claude:search" content="A methods and results write-up for a Landsat EVI study comparing coastal swamp forest near the salt-water edge with swamp forest farther upstream on the same rivers. It reads like a report: a headline chart of hypothesis support, then sections on the study frame, drainage screening, measured salinity evidence, groundwater context and results, each with maps and figures. Also known as a progress report or analysis summary.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -66,8 +66,8 @@ code{font-size:14px;overflow-wrap:anywhere}
 <header class="band">
 <div class="wrap">
 <span class="tab">Analysis summary, 9 December 2026</span>
-<h1>Vegetation below the salt edge is browner, and the gap holds after the salinity screens</h1>
-<p class="lede">Across 18 river control units on the Gulf coast, exposed marsh (within 10 channel-km below the measured salt reach) has lower median EVI than its upstream control in most units, and the difference in EVI distributions is supported in 86% of units. The trend tests (H2) are weaker. Every exposed reach now rests on measured salinity, and inland backswamp pixels are excluded.</p>
+<h1>Swamp forest near the salt edge is browner, and the gap holds after the salinity screens</h1>
+<p class="lede">Across 18 river control units on the Gulf coast, exposed swamp forest (C-CAP 1996 palustrine forested wetland within 10 channel-km of the salt-water edge) has lower median EVI than swamp forest farther upstream in most units, and the difference in EVI distributions is supported in 86% of units. About 6% of exposed pixels had become marsh, shrub or water by 2021; limiting exposed to forest that persisted lowers H1A to 57% but leaves the growing-season gap (H3A, 79%) unchanged. The trend tests (H2) are weaker. Every exposed reach now rests on measured salinity, and inland backswamp pixels are excluded.</p>
 <div class="kpis">
 <div><b>86%</b><span>units support H1B, 3-seed mean</span></div>
 <div><b>79%</b><span>units support H3A (growing season)</span></div>
@@ -89,7 +89,8 @@ code{font-size:14px;overflow-wrap:anywhere}
 <div class="prose">
 <h2>The frame covers three coasts, but the tested units are all on the Gulf so far</h2>
 <p>The study extends White &amp; Kaplan (2021) from Gulf rivers to coastal HU4 basins on the Gulf, Atlantic and Pacific coasts. Landsat surface reflectance is composited to EVI on a 30 m grid (EPSG:5070) in 256-pixel tiles, summarised in five-year epochs from 1986–1995 to 2016–2025.</p>
-<p>Sampling draws two rivers per HU4 by size stratum. Within each river, the "exposed" pixels are those within 10 km downstream of the salt-water edge, and "controls" are upstream on the same network.</p>
+<p>Sampling draws two rivers per HU4 by size stratum. Only C-CAP 1996 palustrine forested wetland (class 13, coastal swamp forest) is sampled, so exposed and control pixels start as the same land cover.</p>
+<p>"Exposed" pixels are swamp forest within 10 channel-km of the salt-water edge. "Controls" are farther upstream on the same network and must still be swamp forest in C-CAP 2021. Exposed pixels may have changed by 2021 to scrub-shrub, marsh or water; pixels that became developed, farmed or upland are dropped from every group.</p>
 <p>The primary endpoint is the trend in median EVI, exposed minus control. AUC is reported only as a description.</p>
 <h3>Salt-water edge</h3>
 <p>The edge is built from the C-CAP 1996 estuarine classes plus the coastline. Distance to the edge is measured downstream along NHDPlus HR flowlines (channel-km). There is also a 5 km straight-line rule that keeps controls clear of other estuaries.</p>
@@ -192,11 +193,13 @@ code{font-size:14px;overflow-wrap:anywhere}
 <div class="two">
 <div class="prose">
 <p>Pooled across units, exposed pixels have a median EVI of 0.41 ± 0.04 and controls 0.43 ± 0.02 (n = 4,250 / 5,315). The exposed series is flat from epoch 1990 to 2020 (Δmedian −0.005, p = 0.075). That fits a persistent level difference better than ongoing browning.</p>
+<h3>Land-cover change within the exposed group</h3>
+<p>By 2021, 4.2% of exposed pixels had become marsh, 1.2% scrub-shrub and 0.8% water or shore; controls are 100% persistent forest. Limiting exposed pixels to persistent forest (3 seeds, same 20 units) gives: H1A 67% → 57%, H1B 86% → 81%, H2B 41% → 38%; H3A unchanged at 79%. Most lost tests moved just past p = 0.05 rather than reversing. Part of the median gap is therefore conversion already under way, while the growing-season gap is present in forest still standing.</p>
 <p>Seed 0 has 18 units with at least 10 pixels on each side. Support is: H1B 83%, H3A 78%, H2A 72%, H3C 72%, H1A 61%, H2B 39%, H3B 33%, H2C 28%, H3D 28%.</p>
 <h3>Regions (Table 3)</h3>
 <p>Neches and Suwannee are the clearest regions, with 100% of the best-supported hypotheses holding. In Big Bend both sides decline together; there, the declining-slope (H2A and H2C) and seasonal (H3B and H3C) hypotheses hold, but the level gap does not.</p>
 </div>
-<figure><img src="figs/fig6_pooled.png" alt="Pooled EVI time series, average year and distribution for exposed and control pixels"><figcaption>Pooled units: epoch series, average year and EVI distribution. Red = downstream (exposed), blue = upstream (control).</figcaption></figure>
+<figure><img src="figs/fig6_pooled.png" alt="Pooled EVI time series, average year and distribution for exposed and control pixels"><figcaption>Pooled units: epoch series, average year and EVI distribution. Red = exposed swamp forest near the edge, blue = upstream control swamp forest.</figcaption></figure>
 </div>
 <div class="scroll"><table>
 <thead><tr><th>Hypothesis</th><th>Suwannee</th><th>Big Bend</th><th>SE Louisiana</th><th>Neches</th><th class="n">Support</th></tr></thead>
