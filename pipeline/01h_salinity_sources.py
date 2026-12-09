@@ -11,6 +11,8 @@ Continuous records are reduced to daily means first, so n counts days and the qu
 of daily means (one sonde does not outweigh many discrete stations by its sampling rate).
 Raw downloads are cached under data/salinity/<source>/.
 
+Not used: NERRS SWMP (project decision, 9 Dec 2026).
+
 Sources:
   crms     Louisiana CPRA Coastwide Reference Monitoring System: the CIMS full-table exports
            CRMS_Continuous_Hydrographic.zip (hourly sondes) and CRMS_Discrete_Hydrographic.zip
@@ -18,7 +20,6 @@ Sources:
   coops    NOAA CO-OPS water-level / PORTS stations with conductivity (api.tidesandcurrents.noaa.gov)
   nwis     USGS continuous sondes: daily values of salinity (00480) and specific conductance
            (00095) from the NWIS dv service (waterservices.usgs.gov)
-  nerrs    NERRS System-Wide Monitoring Program water-quality sondes, NCEI archive (yearly CSV)
   twdb     Texas Water Development Board coastal datasondes (waterdatafortexas.org/coastal API)
   cdec     California DWR CDEC electrical-conductivity sensors (cdec.water.ca.gov)
   ceden    California Environmental Data Exchange Network water chemistry (data.ca.gov CKAN
@@ -491,7 +492,7 @@ def erddap(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("sources", nargs="+", choices=["crms", "coops", "nwis", "nerrs", "twdb", "cdec", "ceden", "erddap"])
+    ap.add_argument("sources", nargs="+", choices=["crms", "coops", "nwis", "twdb", "cdec", "ceden", "erddap"])
     ap.add_argument("--start", default="1990-01-01")
     a = ap.parse_args()
     for s in a.sources:
