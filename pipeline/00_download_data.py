@@ -3,9 +3,12 @@
   C-CAP land cover (NOAA OCM)   CONUS 30 m rasters for the requested years
                                 (default 1996 baseline, 2021 end point), from
                                 NOAA's C-CAP bulk-download container on Azure
-  WBD HUC8 (USGS)               HU2 GeoPackages for the Gulf/Atlantic regions,
-                                reduced to one HUC8 layer: data/wbd_hu8.gpkg
-  Coastline (Census TIGER)      Atlantic + Gulf shoreline: data/coastline_gulf_atlantic.gpkg
+  WBD HUC8 (USGS)               HU2 GeoPackages for the coastal regions, reduced to one
+                                HUC8 layer: data/wbd_hu8.gpkg (--wbd-append adds regions
+                                to an existing file instead of rebuilding it)
+  Coastline (Census TIGER)      CONUS Atlantic + Gulf + Pacific shoreline with a `coast`
+                                column: data/coastline_conus.gpkg; the Gulf/Atlantic subset
+                                is also written as data/coastline_gulf_atlantic.gpkg (pilot)
   Sea-level trends (NOAA CO-OPS) station SLR trends: data/noaa_slr_trends.csv
   NHDPlus HR (USGS)             per HU4: network flowlines with PathLength /
                                 river system (data/nhdplus/flowlines_<hu4>.gpkg),
@@ -47,8 +50,11 @@ CCAP_FILES = {  # file names as published (date stamps differ by year)
     2021: "conus_2021_ccap_landcover_20241217.tif",
 }
 WBD_URL = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/WBD/HU2/GPKG/WBD_{hu2}_HU2_GPKG.zip"
-# 01 New England, 02 Mid-Atlantic, 03 South Atlantic-Gulf, 08 Lower Mississippi, 12 Texas-Gulf
-WBD_REGIONS = ["01", "02", "03", "08", "12"]
+# 01 New England, 02 Mid-Atlantic, 03 South Atlantic-Gulf, 08 Lower Mississippi, 12 Texas-Gulf,
+# 17 Pacific Northwest, 18 California
+WBD_REGIONS = ["01", "02", "03", "08", "12", "17", "18"]
+# CONUS clip for the TIGER "Pacific" coastline, which also holds Alaska, Hawaii and the territories
+PACIFIC_CONUS_LONLAT = (-125.5, 32.0, -116.5, 49.2)
 TIGER_URL = "https://www2.census.gov/geo/tiger/TIGER{y}/COASTLINE/tl_{y}_us_coastline.zip"
 SLR_URL = "https://api.tidesandcurrents.noaa.gov/dpapi/prod/webapi/product/sealvltrends.json"
 NHD_BUCKET = "https://prd-tnm.s3.amazonaws.com/"
@@ -109,13 +115,21 @@ def get_ccap(out: Path, years):
         fetch(CCAP_URL + CCAP_FILES[y], out / "ccap" / CCAP_FILES[y])
 
 
-def get_wbd(out: Path, regions, keep_zips=False):
+def get_wbd(out: Path, regions, keep_zips=False, append=False):
     import geopandas as gpd
     import pandas as pd
 
     print("WBD HUC8")
     dest = out / "wbd_hu8.gpkg"
     parts = []
+    if append and dest.exists():
+        old = gpd.read_file(dest).to_crs("EPSG:4269")
+        have = set(old.huc8.str[:2])
+        regions = [r for r in regions if r not in have]
+        print(f"  appending to {dest.name} (has HU2 {sorted(have)}); fetching {regions or 'nothing'}")
+        if not regions:
+            return
+        parts.append(old)
     for hu2 in regions:
         z = fetch(WBD_URL.format(hu2=hu2), out / "raw" / f"WBD_{hu2}_HU2_GPKG.zip")
         with zipfile.ZipFile(z) as zf:
@@ -135,14 +149,22 @@ def get_wbd(out: Path, regions, keep_zips=False):
 
 def get_coastline(out: Path, year=2023, keep_zips=False):
     import geopandas as gpd
+    import pandas as pd
+    from shapely.geometry import box
 
     print("Coastline (TIGER)")
     z = fetch(TIGER_URL.format(y=year), out / "raw" / f"tl_{year}_us_coastline.zip")
     g = gpd.read_file(f"zip://{z}")
-    g = g[g["NAME"].isin(["Atlantic", "Gulf"])]
-    dest = out / "coastline_gulf_atlantic.gpkg"
-    g.to_file(dest, driver="GPKG")
-    print(f"  ok {dest} ({len(g)} segments)")
+    ga = g[g["NAME"].isin(["Atlantic", "Gulf"])]
+    ga.to_file(out / "coastline_gulf_atlantic.gpkg", driver="GPKG")  # pilot input, unchanged
+    pac = g[g["NAME"] == "Pacific"].to_crs("EPSG:4269")
+    pac = gpd.clip(pac, box(*PACIFIC_CONUS_LONLAT)).explode(index_parts=False)
+    pac = pac[pac.geom_type == "LineString"]
+    c = gpd.GeoDataFrame(pd.concat([ga.to_crs("EPSG:4269"), pac], ignore_index=True), crs="EPSG:4269")
+    c["coast"] = c["NAME"]
+    dest = out / "coastline_conus.gpkg"
+    c.to_file(dest, driver="GPKG")
+    print(f"  ok {dest} ({len(c)} segments: " + ", ".join(f"{k} {v}" for k, v in c.coast.value_counts().items()) + ")")
     if not keep_zips:
         z.unlink()
 
@@ -245,6 +267,8 @@ def main():
                     help="subset of datasets (default: all)")
     ap.add_argument("--ccap-years", nargs="+", type=int, default=[1996, 2021])
     ap.add_argument("--wbd-regions", nargs="+", default=WBD_REGIONS)
+    ap.add_argument("--wbd-append", action="store_true",
+                    help="add missing HU2 regions to an existing data/wbd_hu8.gpkg")
     ap.add_argument("--keep-zips", action="store_true")
     ap.add_argument("--nhd-hu4", nargs="+", help="HU4 codes for NHDPlus HR (e.g. 0311 0809)")
     ap.add_argument("--nhd-force", action="store_true",
@@ -264,7 +288,7 @@ def main():
         raise ValueError("NHDPlus needs --nhd-hu4 or --tiles (run step 01 first)")
 
     for name, fn in [("ccap", lambda: get_ccap(out, a.ccap_years)),
-                     ("wbd", lambda: get_wbd(out, a.wbd_regions, a.keep_zips)),
+                     ("wbd", lambda: get_wbd(out, a.wbd_regions, a.keep_zips, a.wbd_append)),
                      ("coastline", lambda: get_coastline(out, keep_zips=a.keep_zips)),
                      ("slr", lambda: get_slr(out)),
                      ("climate", lambda: get_climate(out)),

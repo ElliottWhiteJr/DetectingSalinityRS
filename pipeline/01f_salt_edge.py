@@ -29,6 +29,10 @@ Example:
       --huc8 data/wbd_hu8.gpkg --coastline data/coastline_gulf_atlantic.gpkg \\
       --raw data/raw --nhd data/nhdplus --out data/salt_edge \\
       --hu4 0311 0312 0807 0808 0809 1201 1202 1203 1204
+
+  # add the Pacific coast to the existing edge (edge only; channel tables need NHDPlus per HU4)
+  python3 pipeline/01f_salt_edge.py --ccap data/ccap/conus_1996_ccap_landcover_20200311.tif \\
+      --huc8 data/wbd_hu8.gpkg --coastline data/coastline_conus.gpkg --out data/salt_edge --append
 """
 import argparse
 import sys
@@ -98,7 +102,18 @@ def build_edge(a):
     cand = bt.candidate_filter(cand, a.huc8, a.coastline, a.max_coast_km)
     ids = sorted({t.id for t in cand})
     print(f"edge: {len(ids)} grid tiles within {a.max_coast_km} km of the coastline", flush=True)
+    out = Path(a.out)
     keys, bits, pts, rows = [], [], [], []
+    if a.append and (out / "edge_tiles.csv").exists():
+        # keep the tiles already built (same inputs give the same masks); build the rest
+        old = pd.read_csv(out / "edge_tiles.csv")
+        z = np.load(out / "edge60.npz")
+        keys, bits = list(z["keys"]), list(z["bits"])
+        pts = [pd.read_parquet(out / "edge240.parquet")[["x", "y"]].to_numpy()]
+        rows = old.to_dict("records")
+        done = set(old.tile_id)
+        ids = [i for i in ids if i not in done]
+        print(f"edge: appending; {len(done)} tiles kept, {len(ids)} new", flush=True)
     t0 = time.time()
     with Pool(a.workers, initializer=_init, initargs=(a,)) as pool:
         for k, (tid, b, p, ne, nc) in enumerate(pool.imap_unordered(edge_tile, ids, chunksize=32), 1):
@@ -110,7 +125,6 @@ def build_edge(a):
                 pts.append(p)
             if k % 2000 == 0:
                 print(f"  {k}/{len(ids)} tiles, {(time.time() - t0) / 60:.1f} min", flush=True)
-    out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out / "edge60.npz", keys=np.array(keys, np.int64), bits=np.stack(bits))
     p = np.vstack(pts)
@@ -210,10 +224,12 @@ def main():
     ap.add_argument("--ccap", nargs="+", required=True, help="C-CAP 1996 raster(s)")
     ap.add_argument("--huc8", required=True)
     ap.add_argument("--coastline", required=True)
-    ap.add_argument("--raw", required=True, help="folder with NHDPLUS_H_<hu4>_HU4_GPKG.zip")
-    ap.add_argument("--nhd", required=True, help="folder with flowlines_<hu4>.gpkg (00_download_data.py)")
+    ap.add_argument("--raw", default="data/raw", help="folder with NHDPLUS_H_<hu4>_HU4_GPKG.zip")
+    ap.add_argument("--nhd", default="data/nhdplus", help="folder with flowlines_<hu4>.gpkg (00_download_data.py)")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--hu4", nargs="+", required=True)
+    ap.add_argument("--hu4", nargs="*", default=[], help="HU4s for the channel tables (none: edge only)")
+    ap.add_argument("--append", action="store_true",
+                    help="add tiles missing from an existing <out> edge (e.g. a new coast) instead of rebuilding")
     ap.add_argument("--max-coast-km", type=float, default=80.0,
                     help="edge tiles: grid tiles within this distance of the coastline")
     ap.add_argument("--min-patch-px", type=int, default=10, help="smallest estuarine patch kept")

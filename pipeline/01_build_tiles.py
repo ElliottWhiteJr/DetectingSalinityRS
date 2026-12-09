@@ -30,8 +30,9 @@ def well_tiles(path):
     return {Tile.containing(p.x, p.y).id for p in w.geometry}
 
 
-def candidate_filter(tiles, huc8=None, coastline=None, max_dist_km=60.0):
-    """Keep tiles whose centre is in a HUC8 and within max_dist_km of the coast."""
+def candidate_filter(tiles, huc8=None, coastline=None, max_dist_km=60.0, coasts=None):
+    """Keep tiles whose centre is in a HUC8 and within max_dist_km of the coast
+    (optionally of the named coasts only: the `coast` column of data/coastline_conus.gpkg)."""
     import geopandas as gpd
 
     if not (huc8 or coastline):
@@ -48,7 +49,10 @@ def candidate_filter(tiles, huc8=None, coastline=None, max_dist_km=60.0):
         keep = gpd.sjoin(keep, h, predicate="within", how="inner").drop(columns="index_right")
         keep = keep[~keep.index.duplicated()]
     if coastline:
-        c = gpd.read_file(coastline).to_crs("EPSG:5070")[["geometry"]]
+        c = gpd.read_file(coastline).to_crs("EPSG:5070")
+        if coasts:
+            c = c[c["coast"].isin(coasts)]
+        c = c[["geometry"]]
         keep = gpd.sjoin_nearest(keep, c, max_distance=max_dist_km * 1000, how="inner")
         keep = keep[~keep.index.duplicated()]
     return [tiles[i] for i in sorted(keep["i"])]
@@ -62,6 +66,7 @@ def main():
     ap.add_argument("--coastline", help="coastline lines (data/coastline_gulf_atlantic.gpkg)")
     ap.add_argument("--max-dist-km", type=float, default=60.0,
                     help="max straight-line distance of tile centre to coast (default 60)")
+    ap.add_argument("--coasts", nargs="+", help="only these coasts (Atlantic Gulf Pacific); needs coastline_conus.gpkg")
     ap.add_argument("--min-cfs", type=int, default=10, help="minimum CFS pixels per tile")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -71,7 +76,7 @@ def main():
     with GridReader(a.ccap) as rd:
         cand = list(rd.iter_tiles())
         n_all = len(cand)
-        cand = candidate_filter(cand, a.huc8, a.coastline, a.max_dist_km)
+        cand = candidate_filter(cand, a.huc8, a.coastline, a.max_dist_km, a.coasts)
         cand_ids = {t.id for t in cand}
         cand += [Tile.from_id(w) for w in sorted(wt - cand_ids)]
         print(f"{n_all} tiles cover the raster; {len(cand)} candidates after area filters", flush=True)
