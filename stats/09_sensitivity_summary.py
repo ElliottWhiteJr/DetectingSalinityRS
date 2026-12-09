@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
-ORDER = ["channel_10km", "channel_10km_ev_notfresh", "channel_10km_ev_none", "zone_all_1km", "zone_all_5km", "zone_all_10km",
+ORDER = ["channel_10km", "channel_10km_ev_notfresh", "channel_10km_ev_none", "channel_10km_persist", "zone_all_1km", "zone_all_5km", "zone_all_10km",
          "zone_natural_1km", "zone_natural_5km", "zone_natural_10km",
          "zone_anthropogenic_1km", "zone_anthropogenic_5km", "zone_anthropogenic_10km"]
 
@@ -32,6 +32,8 @@ def label(cfg):
         return "Distance, salinity evidence: not measured fresh"
     if cfg == "channel_10km_ev_none":
         return "Distance, no salinity evidence rule"
+    if cfg == "channel_10km_persist":
+        return "Distance, exposed persistent swamp only"
     if cfg.startswith("channel"):
         return "Distance: exposed <= 10 km"
     _, kind, b = cfg.split("_")

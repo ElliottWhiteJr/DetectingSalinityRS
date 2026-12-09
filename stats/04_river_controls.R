@@ -11,6 +11,7 @@
 #              river's upper quartile of along-channel distance to the coast
 #              and >= --ctrl-min-km km upstream
 #   exposed  = swamp <= --exposed-max-km km upstream of the coast
+#              (--exposed-persistent 1: only swamp still PFO in 2021, as for controls)
 #   pixels farther than --max-snap-m from any flowline are dropped (not
 #   floodplain swamp)
 # --control-by elevation:
@@ -60,7 +61,7 @@ suppressPackageStartupMessages({
 parse_args <- function(argv) {
   opt <- list(run = NULL, out = NULL, control_by = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
               exposed_max_elev = 1.5, ctrl_min_km = 25, exposed_max_km = 10,
-              max_snap_m = 1500, ctrl_min_salt_km = 5, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", drop_inland = 1, evidence = "data/salinity/river_evidence.csv", require_evidence = "substantiated", qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
+              max_snap_m = 1500, ctrl_min_salt_km = 5, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", drop_inland = 1, evidence = "data/salinity/river_evidence.csv", require_evidence = "substantiated", exposed_persistent = 0, qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
   i <- 1
   while (i <= length(argv)) {
     key <- gsub("-", "_", sub("^--", "", argv[i]))
@@ -242,7 +243,9 @@ px <- px %>%
          exposed = switch(opt$control_by, zone = near_loss & ev_ok,
                           channel = dmet <= opt$exposed_max_km & ev_ok,
                           elev_m <= opt$exposed_max_elev),
+         exposed = exposed & (opt$exposed_persistent == 0 | ccap_label == 0),
          group = case_when(is_ctrl ~ "control", exposed ~ "exposed", TRUE ~ "intermediate"))
+if (opt$exposed_persistent) say("exposed pixels limited to persistent swamp forest (C-CAP PFO 1996 and 2021)")
 
 # control pixels of a unit (basin1 units or "H6:" pools)
 ctrl_rows <- function(d, u) {
