@@ -1,0 +1,12 @@
+# results page section order (fragments in this folder; * = built from final stats)
+sec_study_area.html
+* findings summary
+sec_env_trends.html (after Figs 4-7)
+sec_well_drivers.html
+* basin driver results (stats/07_basin_drivers.R)
+* Table 3 analogue (regions) + basin table
+* Figs 4-7 (regional KDE, epoch series, pooled, region KDE)
+* methods figure (fig3_methods.png, re-rendered with real G/H)
+* final well calibration (full run)
+sec_well_calibration.html
+sec_token_fix.html

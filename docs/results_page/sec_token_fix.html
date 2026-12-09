@@ -1,0 +1,29 @@
+<section id="token-fix">
+<h2>Data-quality check: well tiles before and after the token fix</h2>
+<p>The first run lost Landsat band reads silently when Planetary Computer access tokens expired mid-tile. After chunked re-signing was added, all 12 well tiles were reprocessed and compared pixel-for-pixel with the earlier output. Eight tiles were byte-identical in every epoch. Four were not: the two Neches (Texas) tiles had kept only about a quarter of their 2016–2025 scenes, and the Suwannee (MS1/MS2) and Econfina tiles had no usable 2006–2015 or 2016–2025 data at all. Pre-2006 epochs were unchanged everywhere. The statistics on this page use the corrected tiles.</p>
+<table>
+<caption>Table Q1. Tile-level change (per-pixel medians over each 256 × 256-pixel tile)</caption>
+<thead><tr><th>Tile</th><th>Area</th><th>Epoch</th><th>Observations, before → after</th><th>Median EVI change</th><th>GS:DS change (MAD)</th></tr></thead>
+<tbody>
+<tr><td>r102_c23</td><td>Neches (Texas)</td><td>2016–2025</td><td>77 → 316 (+310%)</td><td>−0.009 (r = 0.98)</td><td>0.21</td></tr>
+<tr><td>r102_c24</td><td>Neches (Texas)</td><td>2016–2025</td><td>76 → 322 (+324%)</td><td>−0.006 (r = 0.98)</td><td>0.19</td></tr>
+<tr><td>r104_c163</td><td>Suwannee</td><td>2006–2015, 2016–2025</td><td>empty → 243, 242</td><td colspan="2">newly filled</td></tr>
+<tr><td>r110_c151</td><td>Econfina</td><td>2006–2015, 2016–2025</td><td>empty → 203, 238</td><td colspan="2">newly filled</td></tr>
+<tr><td>8 other tiles</td><td>—</td><td>all</td><td>identical</td><td>0</td><td>0</td></tr>
+</tbody></table>
+<table>
+<caption>Table Q2. Well-level change (3 × 3-pixel median at each well; 13 of 52 well-epochs changed)</caption>
+<thead><tr><th>Well</th><th>Epoch</th><th>Observations</th><th>Median EVI</th><th>Amplitude</th><th>GS:DS</th></tr></thead>
+<tbody>
+<tr><td>Lake Bayou</td><td>2016–2025</td><td>80 → 316</td><td>0.304 → 0.325</td><td>0.098 → 0.098</td><td>2.00 → 1.88</td></tr>
+<tr><td>Lake Bayou Surface</td><td>2016–2025</td><td>80 → 317</td><td>0.309 → 0.322</td><td>0.109 → 0.100</td><td>2.22 → 1.98</td></tr>
+<tr><td>Ten Mile</td><td>2016–2025</td><td>73 → 307</td><td>0.235 → 0.255</td><td>0.101 → 0.084</td><td>2.39 → 2.07</td></tr>
+<tr><td>Ten Mile Test</td><td>2016–2025</td><td>78 → 314</td><td>0.331 → 0.314</td><td>0.115 → 0.108</td><td>2.43 → 2.10</td></tr>
+<tr><td>Lower Cypress Tract</td><td>2016–2025</td><td>78 → 313</td><td>0.335 → 0.330</td><td>0.100 → 0.100</td><td>1.99 → 1.86</td></tr>
+<tr><td>MS1</td><td>2006–15 / 2016–25</td><td>none → 255 / 263</td><td>— → 0.380 / 0.344</td><td>— → 0.181 / 0.181</td><td>— → 2.73 / 2.86</td></tr>
+<tr><td>MS2</td><td>2006–15 / 2016–25</td><td>none → 241 / 232</td><td>— → 0.361 / 0.355</td><td>— → 0.147 / 0.148</td><td>— → 2.33 / 2.36</td></tr>
+<tr><td>Econ HP</td><td>2006–15 / 2016–25</td><td>none → 194 / 236</td><td>— → 0.483 / 0.442</td><td>— → 0.159 / 0.138</td><td>— → 2.00 / 1.89</td></tr>
+<tr><td>Econ Spur</td><td>2006–15 / 2016–25</td><td>none → 199 / 237</td><td>— → 0.374 / 0.360</td><td>— → 0.040 / 0.026</td><td>— → 1.23 / 1.15</td></tr>
+</tbody></table>
+<p class="note">Before the fix, the Neches wells' GS:DS was overstated by 0.12–0.34. The Suwannee upstream reference wells (MS1, MS2) and the Econfina wells were missing their recent epochs entirely. Source tables: runs/v1/stats/qa/well_tiles_before_after.csv and wells_before_after.csv.</p>
+</section>

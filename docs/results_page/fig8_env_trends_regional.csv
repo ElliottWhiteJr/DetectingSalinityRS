@@ -1,0 +1,10 @@
+"panel","region","sen_slope_per_yr","mk_p","n_years","first","last"
+"A) Oct-Mar rainfall","Big Bend & Suwannee, FL",-3.73012563937869,0.0092212210370694,46,1980,2025
+"A) Oct-Mar rainfall","Barataria, LA",-3.61036320911779,0.0347381294080752,46,1980,2025
+"A) Oct-Mar rainfall","Neches, TX",-2.0317076593491,0.32014695468342,46,1980,2025
+"B) Drought (PDSI)","Big Bend & Suwannee, FL",-0.0207063687576684,0.201178741881974,46,1980,2025
+"B) Drought (PDSI)","Barataria, LA",-0.00847715004060781,0.629183966627412,46,1980,2025
+"B) Drought (PDSI)","Neches, TX",-0.00529755143447008,0.827610274609144,46,1980,2025
+"C) Tropical storms within 100 mi","Big Bend & Suwannee, FL",0,0.0269085655069029,46,1980,2025
+"C) Tropical storms within 100 mi","Barataria, LA",0,0.197141138191297,46,1980,2025
+"C) Tropical storms within 100 mi","Neches, TX",0,0.528126361453231,46,1980,2025
