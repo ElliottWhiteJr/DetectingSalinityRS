@@ -70,8 +70,11 @@ def extract_wells(run, wells_geojson, summary_csv, half=1):
 
 
 def sample_tiles(run, tiles_csvs, n_per_tile, seed=0):
-    """Sample swamp pixels from every processed tile listed in any of tiles_csvs."""
-    rng = np.random.default_rng(seed)
+    """Sample swamp pixels from every processed tile listed in any of tiles_csvs.
+
+    Each tile draws from its own generator, seeded from (seed, row, col), so a
+    tile's sample does not change when tiles are added, removed or reordered.
+    """
     if isinstance(tiles_csvs, (str, Path)):
         tiles_csvs = [tiles_csvs]
     ids = list(dict.fromkeys(t for f in tiles_csvs for t in pd.read_csv(f).tile_id))
@@ -84,6 +87,7 @@ def sample_tiles(run, tiles_csvs, n_per_tile, seed=0):
         ii, jj = np.nonzero(arr["cfs"] == 1)
         if len(ii) == 0:
             continue
+        rng = np.random.default_rng([seed, t.row + 100000, t.col + 100000])
         sel = rng.choice(len(ii), size=min(n_per_tile, len(ii)), replace=False)
         ii, jj = ii[sel], jj[sel]
         x0, _, _, y1 = t.bounds
@@ -202,6 +206,7 @@ def main():
     ap.add_argument("--tiles", nargs="+", default=None,
                     help="tiles CSVs to sample (default: <run>/tiles.csv plus any <run>/tiles_*.csv); "
                          "upstream control tiles lie outside the coastal grid, so list them here")
+    ap.add_argument("--seed", type=int, default=0, help="pixel-sample seed (per tile; default 0)")
     ap.add_argument("--max-snap-m", type=float, default=3000.0,
                     help="max distance from a pixel to its flowline (default 3000 m)")
     a = ap.parse_args()
@@ -215,7 +220,7 @@ def main():
     tl = a.tiles or [run / "tiles.csv"] + sorted(p for p in run.glob("tiles_*.csv")
                                                  if not p.name.endswith((".scores.csv", "_targets.csv")))
     print("tile lists: " + ", ".join(Path(f).name for f in tl))
-    s = sample_tiles(run, tl, a.n_per_tile)
+    s = sample_tiles(run, tl, a.n_per_tile, a.seed)
     s = add_covariates(s, a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m)
     s.to_parquet(run / "cfs_samples.parquet", index=False)
     s.to_csv(run / "cfs_samples.csv.gz", index=False, float_format="%.5g")  # for R without arrow
