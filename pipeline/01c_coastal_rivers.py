@@ -67,7 +67,7 @@ def main():
     fl = fl[fl.river_id.notna()].copy()
     fl["river_id"] = fl.river_id.astype("int64")
     names = fl.drop_duplicates("river_id").set_index("river_id").river_name
-    reach = (fl.pathlength + fl.outlet_coast_km.fillna(0)).groupby(fl.river_id).max()
+    reach = pd.Series(nhd.flowline_channel_km(fl), index=fl.index).groupby(fl.river_id).max()
     h8 = gpd.read_file(a.huc8).to_crs(CRS)
     h8 = h8[h8.huc8.str[:4].isin(a.hu4)][["huc8", "geometry"]]
     area = h8.union_all()

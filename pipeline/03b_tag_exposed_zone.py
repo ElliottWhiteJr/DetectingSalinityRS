@@ -72,11 +72,13 @@ def main():
 
     run, zone = Path(a.run), Path(a.zone)
     p = gpd.read_file(zone / "loss_patches.gpkg").to_crs(CRS)
-    p = p[p.coast_km <= a.max_coast_km]
+    ref = "salt_km" if "salt_km" in p else "coast_km"  # salt-water edge when 01e had it
+    p = p[p[ref] <= a.max_coast_km]
     if a.loss_labels:
         p = p[p.label.isin([int(v) for v in a.loss_labels.split(",")])]
     p = p.reset_index(drop=True)
-    print(f"{len(p):,} loss patch pieces within {a.max_coast_km} km of the coast")
+    print(f"{len(p):,} loss patch pieces within {a.max_coast_km} km of the "
+          f"{'salt-water edge' if ref == 'salt_km' else 'coastline'}")
     if "loss_type" not in p:
         raise SystemExit("loss_patches.gpkg has no loss_type: rerun 01e_exposed_zone.py")
     trees = {"all": (STRtree(p.geometry.values), p)}

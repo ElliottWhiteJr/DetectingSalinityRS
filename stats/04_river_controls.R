@@ -60,13 +60,13 @@ suppressPackageStartupMessages({
 parse_args <- function(argv) {
   opt <- list(run = NULL, out = NULL, control_by = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
               exposed_max_elev = 1.5, ctrl_min_km = 25, exposed_max_km = 10,
-              max_snap_m = 1500, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
+              max_snap_m = 1500, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
   i <- 1
   while (i <= length(argv)) {
     key <- gsub("-", "_", sub("^--", "", argv[i]))
     if (!key %in% names(opt)) stop("unknown option ", argv[i])
     val <- argv[i + 1]
-    opt[[key]] <- if (key %in% c("run", "out", "control_by", "zone_loss")) val else as.numeric(val)
+    opt[[key]] <- if (key %in% c("run", "out", "control_by", "zone_loss", "overrides")) val else as.numeric(val)
     i <- i + 2
   }
   if (is.null(opt$run)) stop("--run is required")
@@ -136,6 +136,25 @@ if (chan) {
     filter(is.finite(channel_km), is.finite(snap_m), snap_m <= opt$max_snap_m,
            !is.na(river_id), river_id != "") %>%
     mutate(basin1 = paste0("R", river_id), dmet = channel_km)
+  # per-river salt-limit overrides: the salt-water edge moves salt_limit_km upstream on rivers
+  # where measured salinity reaches beyond the C-CAP estuarine edge (config/river_overrides.csv)
+  ovr <- if (!is.null(opt$overrides) && nzchar(opt$overrides) && file.exists(opt$overrides))
+    read.csv(opt$overrides, colClasses = c(river_id = "character")) else NULL
+  apply_ovr <- function(d) {
+    d$salt_limit_km <- 0
+    if (!is.null(ovr) && nrow(ovr)) {
+      k <- match(d$river_id, ovr$river_id)
+      d$salt_limit_km[!is.na(k)] <- ovr$salt_limit_km[k[!is.na(k)]]
+    }
+    d$channel_km_edge <- d$channel_km
+    d$dmet <- pmax(d$channel_km - d$salt_limit_km, 0)
+    d
+  }
+  raw <- apply_ovr(raw)
+  if (!is.null(ovr)) say("salt-limit overrides: %s", paste(sprintf("%s +%g km (%d px)", ovr$river_name,
+      ovr$salt_limit_km, sapply(ovr$river_id, function(r) sum(raw$river_id == r))), collapse = "; "))
+  if ("channel_ref" %in% names(raw))
+    say("channel distance measured to: %s", paste(names(table(raw$channel_ref)), collapse = ", "))
   say("channel mode: kept %d of %d pixels within %g m of an NHDPlus flowline",
       nrow(raw), n0, opt$max_snap_m)
 } else {
@@ -419,6 +438,7 @@ if (file.exists(wpath)) {
   if (!"huc8" %in% names(w)) {
     say("wells file has no huc8; rerun 03_extract.py with --huc8")
   } else {
+    if (chan && exists("apply_ovr") && "channel_km" %in% names(w)) w <- apply_ovr(w)
     w <- w %>% mutate(huc8 = gsub(" ", "0", sprintf("%08s", huc8)), huc6 = substr(huc8, 1, 6),
                       basin1 = if (chan) paste0("R", river_id) else huc8) %>%
       left_join(ctrl_table %>% distinct(basin1, ctrl_unit), by = "basin1") %>%
@@ -455,3 +475,35 @@ if (file.exists(wpath)) {
   }
 }
 say("outputs in %s", opt$out)
+
+# ------------------------------------------------------------------ QC gates (spec §7)
+# 1. saline wells (median > 2 ppt) must not sit where swamp would be control
+# 2. every river/unit holding wells must have exposed pixels
+# 3. rivers whose network ends > 2 km from the salt-water edge are listed for review
+qc <- list(mode = opt$control_by, fail = character(0), info = list())
+if (chan && exists("w") && "dmet" %in% names(w)) {
+  bad <- w %>% filter(is.finite(sal_median), sal_median > 2, is.finite(dmet), dmet >= opt$ctrl_min_km)
+  if (nrow(bad)) qc$fail <- c(qc$fail, sprintf("saline well in control range: %s (%.1f ppt, %.1f km)",
+                                               bad$well, bad$sal_median, bad$dmet))
+  wu <- unique(w$ctrl_unit[!is.na(w$ctrl_unit)])
+  ne <- ctrl_table %>% group_by(ctrl_unit) %>% summarise(n_exposed = sum(n_exposed), .groups = "drop")
+  noexp <- setdiff(wu, ne$ctrl_unit[ne$n_exposed > 0])
+  if (length(noexp)) qc$fail <- c(qc$fail, sprintf("unit with wells but no exposed pixels: %s (%s)",
+      noexp, sapply(noexp, function(u) paste(unique(w$region[w$ctrl_unit == u]), collapse = "/"))))
+}
+if ("outlet_salt_km" %in% names(raw)) {
+  far <- raw %>% filter(is.finite(outlet_salt_km), outlet_salt_km > 2) %>%
+    group_by(river_id, river_name) %>% summarise(outlet_salt_km = first(outlet_salt_km), n = n(),
+                                                 .groups = "drop") %>% arrange(desc(n))
+  qc$info$rivers_outlet_gt2km <- far
+  if (nrow(far)) say("QC review: %d rivers end > 2 km from the salt-water edge (%d pixels); see qc_04.json",
+                     nrow(far), sum(far$n))
+}
+for (f in qc$fail) say("QC FAIL: %s", f)
+if (!length(qc$fail)) say("QC: all gates passed")
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  jsonlite::write_json(qc, file.path(opt$out, "qc_04.json"), auto_unbox = TRUE, pretty = TRUE)
+} else writeLines(c(qc$fail, ""), file.path(opt$out, "qc_04.txt"))
+strict <- if (is.na(opt$qc_strict)) opt$control_by == "channel" else opt$qc_strict == 1
+if (length(qc$fail) && strict) quit(status = 3)
+

@@ -91,7 +91,7 @@ Left as is, the full-coast run would class the swamp behind barrier islands and 
 (Albemarle–Pamlico, Chesapeake, Mobile Bay, the Texas bays, the Louisiana deltaic plain) as
 intermediate or control, which is where saltwater intrusion is best documented.
 
-**Fix (proposed, before scaling):**
+**Fix (implemented 9 Dec 2026: `pipeline/01f_salt_edge.py`, `swirs/salt.py`, `swirs/nhd.py`; overrides and gates in `stats/04_river_controls.R`):**
 1. **Salt-water edge** replaces the coastline as the reference: open-ocean coastline ∪ C-CAP
    **1996** estuarine classes (16 forested, 17 scrub-shrub, 18 emergent, 23 aquatic bed). C-CAP's
    estuarine classes follow Cowardin (ocean-derived salinity > 0.5 ppt), so the edge is defined by
@@ -103,7 +103,18 @@ intermediate or control, which is where saltwater intrusion is best documented.
 3. Keep `outlet_coast_km` and add `outlet_salt_km` (terminus to edge) as diagnostics.
 4. **QC gates** (§7): any river with `outlet_salt_km` > 2 km is listed for review. Every well with
    median salinity > 2 ppt must be exposed or intermediate, never control. Any region with wells and
-   no exposed pixels stops the run.
+   no exposed pixels stops the run (step 04 exits with status 3 in channel mode; `qc_04.json`).
+5. **Per-river salt limits** (`config/river_overrides.csv`): where measured salinity reaches beyond
+   the C-CAP estuarine edge, the edge moves `salt_limit_km` upstream on that river. First entry:
+   the Neches (+35 km), where C-CAP maps the lower marsh as palustrine but wells at 30–34 km above
+   the edge read 2–4 ppt. Each row records its evidence.
+
+First check of the fix on the wells: the Barataria wells move from 48–71 to 2–11 channel-km
+(exposed or intermediate); the Neches wells from 66–70 to 30–34 km before the override; the
+Florida wells change little (Big Bend 3.5–17.5 → 0–13 km).
+
+The loss-zone limit ("within 20 km of the coast") had the same error and is now measured to the
+salt-water edge (`salt_km` on each patch).
 
 ### 2.3 Exposed and control
 - Default (channel distance): exposed ≤ `exposed_max_km = 10`; control ≥ `ctrl_min_km = 25`

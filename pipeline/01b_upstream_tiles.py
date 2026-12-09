@@ -95,7 +95,7 @@ def main():
 
     cand = {}
     for r in rivers:
-        f = fl[(fl.river_id == r) & (fl.pathlength + fl.outlet_coast_km.fillna(0) <= a.max_channel_km)]
+        f = fl[(fl.river_id == r) & (nhd.flowline_channel_km(fl) <= a.max_channel_km)]
         for t in tiles_covering(f.buffer(a.max_snap_m).geometry):
             cand.setdefault(t, set()).add(f"river:{r}")
     for h in huc6s:

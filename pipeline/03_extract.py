@@ -149,7 +149,8 @@ def add_channel_distance(g, nhd_dir, max_snap_m=3000.0):
     from swirs import nhd
 
     cols = ["river_id", "terminal_id", "river_name", "channel_km", "snap_m", "stream_order",
-            "totda_km2", "outlet_coast_km", "flowline_id"]
+            "totda_km2", "outlet_coast_km", "flowline_id", "channel_coast_km", "outlet_salt_km",
+            "channel_ref"]
     res = pd.DataFrame(index=g.index, columns=cols, dtype=object)
     hu4 = g["huc8"].astype(str).str[:4] if "huc8" in g else pd.Series("all", index=g.index)
     for h, idx in g.groupby(hu4).groups.items():
@@ -157,9 +158,10 @@ def add_channel_distance(g, nhd_dir, max_snap_m=3000.0):
         if fl.empty:
             print(f"  no NHDPlus flowlines for HU4 {h} ({len(idx)} points)")
             continue
-        res.loc[idx, cols] = nhd.channel_distance(gpd.GeoDataFrame(g.loc[idx]), fl, max_snap_m)[cols]
+        cd = nhd.channel_distance(gpd.GeoDataFrame(g.loc[idx]), fl, max_snap_m)
+        res.loc[idx, cols] = cd.reindex(columns=cols)
     for c in cols:
-        if c != "river_name":
+        if c not in ("river_name", "channel_ref"):
             res[c] = pd.to_numeric(res[c])
     res["river_id"] = res["river_id"].astype("Int64").astype(str).replace("<NA>", "")
     res["terminal_id"] = res["terminal_id"].astype("Int64").astype(str).replace("<NA>", "")
@@ -169,7 +171,8 @@ def add_channel_distance(g, nhd_dir, max_snap_m=3000.0):
     return g
 
 
-def add_covariates(df, dem=None, shoreline=None, huc8=None, nhd_dir=None, max_snap_m=3000.0):
+def add_covariates(df, dem=None, shoreline=None, huc8=None, nhd_dir=None, max_snap_m=3000.0,
+                   salt_edge=None):
     import geopandas as gpd
 
     g = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df.x, df.y), crs=CRS)
@@ -189,6 +192,9 @@ def add_covariates(df, dem=None, shoreline=None, huc8=None, nhd_dir=None, max_sn
         g = g[~g.index.duplicated()]
     if nhd_dir:
         g = add_channel_distance(g, nhd_dir, max_snap_m)
+    if salt_edge:  # straight-line distance to the salt-water edge (swirs.salt)
+        from swirs.salt import SaltEdge
+        g["dist_salt_m"] = SaltEdge(salt_edge).distance(g.x.values, g.y.values)
     return pd.DataFrame(g.drop(columns="geometry"))
 
 
@@ -206,6 +212,9 @@ def main():
     ap.add_argument("--tiles", nargs="+", default=None,
                     help="tiles CSVs to sample (default: <run>/tiles.csv plus any <run>/tiles_*.csv); "
                          "upstream control tiles lie outside the coastal grid, so list them here")
+    ap.add_argument("--salt-edge", help="salt-water edge folder from 01f_salt_edge.py "
+                    "(adds dist_salt_m; channel_km is measured to the edge when the NHDPlus "
+                    "salt tables exist)")
     ap.add_argument("--seed", type=int, default=0, help="pixel-sample seed (per tile; default 0)")
     ap.add_argument("--max-snap-m", type=float, default=3000.0,
                     help="max distance from a pixel to its flowline (default 3000 m)")
@@ -214,14 +223,15 @@ def main():
 
     if a.wells:
         wdf = extract_wells(run, a.wells, a.wells_summary)
-        wdf = add_covariates(wdf.dropna(subset=["x"]), a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m)
+        wdf = add_covariates(wdf.dropna(subset=["x"]), a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m,
+                             a.salt_edge)
         wdf.to_csv(run / "wells_phenometrics.csv", index=False)
         print(f"wells -> {run / 'wells_phenometrics.csv'} ({len(wdf)} rows)")
     tl = a.tiles or [run / "tiles.csv"] + sorted(p for p in run.glob("tiles_*.csv")
                                                  if not p.name.endswith((".scores.csv", "_targets.csv")))
     print("tile lists: " + ", ".join(Path(f).name for f in tl))
     s = sample_tiles(run, tl, a.n_per_tile, a.seed)
-    s = add_covariates(s, a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m)
+    s = add_covariates(s, a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m, a.salt_edge)
     s.to_parquet(run / "cfs_samples.parquet", index=False)
     s.to_csv(run / "cfs_samples.csv.gz", index=False, float_format="%.5g")  # for R without arrow
     print(f"samples -> {run / 'cfs_samples.parquet'} ({len(s):,} pixels)")

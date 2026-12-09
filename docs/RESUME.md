@@ -202,3 +202,18 @@ The loss zone now has 5 and 10 km bands and a natural / anthropogenic split (01e
 steps 03b, 04, 05 and 06c into `runs/v1/sensitivity/s<seed>/<config>/` (about 30 minutes), then
 `stats/09_sensitivity_summary.py` writes `runs/v1/sensitivity/summary.md`.
 
+## Salt-water edge (added 9 Dec 2026)
+
+Channel distance is measured to the salt-water edge (C-CAP 1996 estuarine classes 16-18, 23 plus
+the open coastline), not the open coastline. Build the edge and the per-HU4 NHDPlus salt tables
+(about 10 minutes; needs the raw NHDPlus zips in data/raw):
+
+```
+python3 -W ignore pipeline/01f_salt_edge.py --ccap data/ccap/conus_1996_ccap_landcover_20200311.tif --huc8 data/wbd_hu8.gpkg --coastline data/coastline_gulf_atlantic.gpkg --raw data/raw --nhd data/nhdplus --out data/salt_edge --hu4 0311 0312 0807 0808 0809 1201 1202 1203 1204
+```
+
+`swirs.nhd.load_flowlines` merges `salt_<hu4>.parquet` automatically, so 01b, 01c and 03 use the
+new distance (`channel_coast_km` keeps the old one). Pass `--salt-edge data/salt_edge` to 01e and
+03. Step 04 reads `config/river_overrides.csv` and writes `qc_04.json`; in channel mode it exits
+with status 3 if a QC gate fails. `docs/run_inputs/salt_fix.sh` reruns everything after the fix.
+

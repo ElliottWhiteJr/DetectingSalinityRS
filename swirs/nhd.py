@@ -212,10 +212,38 @@ def channel_distance(points: gpd.GeoDataFrame, flowlines: gpd.GeoDataFrame,
     out["outlet_coast_km"] = j["outlet_coast_km"]
     out["snap_m"] = j["snap_m"]
     ck = np.full(len(out), np.nan)
-    ck[hit.values] = (j.loc[hit, "pathlength"].values + offset_km
-                      + np.nan_to_num(j.loc[hit, "outlet_coast_km"].values))
-    out["channel_km"] = ck
+    pl = j.loc[hit, "pathlength"].values
+    ck[hit.values] = pl + offset_km + np.nan_to_num(j.loc[hit, "outlet_coast_km"].values)
+    out["channel_coast_km"] = ck  # to the open-ocean coastline (pre-9 Dec 2026 definition)
+    if "psalt_km" in flowlines:
+        # to the salt-water edge (swirs.salt; pipeline/01f_salt_edge.py)
+        t = j.loc[hit, "touch_t_km"].values.astype(float)
+        ps = j.loc[hit, "psalt_km"].values.astype(float)
+        os_ = j.loc[hit, "outlet_salt_km"].values.astype(float)
+        own = np.isfinite(t)
+        cs = np.where(own, np.maximum(offset_km - np.nan_to_num(t), 0.0),
+                      np.where(np.isfinite(ps), pl + offset_km - ps, pl + offset_km + os_))
+        sk = np.full(len(out), np.nan)
+        sk[hit.values] = cs
+        out["channel_km"] = sk
+        osk = np.full(len(out), np.nan)
+        osk[hit.values] = os_
+        out["outlet_salt_km"] = osk
+        out["channel_ref"] = np.where(np.isfinite(sk), "salt_edge", "")
+    else:
+        out["channel_km"] = ck
+        out["channel_ref"] = np.where(np.isfinite(ck), "coastline", "")
     return out
+
+
+def flowline_channel_km(fl):
+    """Channel distance of each flowline's downstream end (to the salt-water edge when the
+    salt tables are loaded, else to the coastline)."""
+    if "psalt_km" in fl:
+        t, ps = fl["touch_t_km"].astype(float), fl["psalt_km"].astype(float)
+        return np.where(np.isfinite(t), 0.0, np.where(np.isfinite(ps), fl.pathlength - ps,
+                                                     fl.pathlength + fl.outlet_salt_km.astype(float)))
+    return fl.pathlength + fl.outlet_coast_km.fillna(0)
 
 
 def load_flowlines(nhd_dir, hu4s=None) -> gpd.GeoDataFrame:
@@ -224,5 +252,17 @@ def load_flowlines(nhd_dir, hu4s=None) -> gpd.GeoDataFrame:
         files = [f for f in files if f.stem.split("_")[-1] in set(hu4s)]
     if not files:
         return gpd.GeoDataFrame(columns=["geometry"], geometry="geometry", crs=CRS)
-    return gpd.GeoDataFrame(pd.concat([gpd.read_file(f) for f in files], ignore_index=True),
-                            crs=CRS)
+    parts = []
+    for f in files:
+        g = gpd.read_file(f)
+        sp = f.with_name(f.name.replace("flowlines_", "salt_").replace(".gpkg", ".parquet"))
+        if sp.exists():  # salt-water edge distances (pipeline/01f_salt_edge.py)
+            st = pd.read_parquet(sp)
+            g = g.merge(st, left_on=g.nhdplusid.astype("int64"), right_on="nhdplusid",
+                        how="left", suffixes=("", "_s")).drop(columns=["key_0", "nhdplusid_s"],
+                                                              errors="ignore")
+        parts.append(g)
+    have = [("psalt_km" in g) for g in parts]
+    if any(have) and not all(have):
+        raise RuntimeError("salt tables exist for some HU4s only; run 01f_salt_edge.py for all")
+    return gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs=CRS)

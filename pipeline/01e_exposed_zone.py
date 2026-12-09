@@ -78,6 +78,9 @@ def _init(a):
     _W["coast"] = coast
     _W["tree"] = STRtree(coast)
     _W["cache"] = {}
+    if a.salt_edge:
+        from swirs.salt import SaltEdge
+        _W["edge"] = SaltEdge(a.salt_edge)
 
 
 # 2021 class groups for 1996 PFO that changed (C-CAP class codes)
@@ -190,7 +193,12 @@ def do_tile(tid):
         _, dist = _W["tree"].query_nearest(g.geometry.values, return_distance=True,
                                            all_matches=False)
         g["coast_km"] = dist / 1000.0
-        near = g[g.coast_km <= a.max_coast_km]
+        if "edge" in _W:  # distance to the salt-water edge (swirs.salt), not the open coastline
+            rp = g.geometry.representative_point()
+            g["salt_km"] = _W["edge"].distance(rp.x.values, rp.y.values) / 1000.0
+        else:
+            g["salt_km"] = g["coast_km"]
+        near = g[g.salt_km <= a.max_coast_km]
     else:
         near = g
 
@@ -255,7 +263,7 @@ def do_tile(tid):
                 c["n_px"], c["label"], c["class2021"], c["tile_id"] = n_px, maj, cls, tid
                 c["loss_type"] = c.ltype.map(LOSS_TYPE)
                 c = c[c.n_px > 0]
-                out = c[["tile_id", "n_px", "loss_type", "label", "class2021", "coast_km",
+                out = c[["tile_id", "n_px", "loss_type", "label", "class2021", "coast_km", "salt_km",
                          "geometry"]]
     return row, out
 
@@ -271,6 +279,8 @@ def main():
                     help="change labels counted as loss: 1 scrub-shrub, 2 marsh, 3 water/shore, "
                          "4 other (development, agriculture, upland). Default: all")
     ap.add_argument("--min-patch-px", type=int, default=4, help="smallest loss patch kept (pixels)")
+    ap.add_argument("--salt-edge", help="salt-water edge folder (01f_salt_edge.py); the zone "
+                    "limit is then measured to the edge, not the open coastline")
     ap.add_argument("--max-coast-km", type=float, default=20.0,
                     help="loss patches farther than this from the coastline do not form the "
                          "zone raster (all patches are still written, with coast_km)")
