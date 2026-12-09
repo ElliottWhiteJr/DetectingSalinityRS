@@ -172,7 +172,16 @@ pixels beyond 1500 m (about 5%). Keep 1500 m as the rule; 3000 m is a sensitivit
 - **Exposed:** channel distance to the salt-water edge ≤ `exposed_max_km = 10`, on a river
   whose salinity is *substantiated* by measurements (§5.3; `--require-evidence substantiated`,
   sensitivities `not_fresh` and `none`).
-- **Dropped:** pixels on inland-draining networks (§2.2).
+- **Exposed land cover (9 Dec 2026):** main rule `--exposed-cover persistent`, which means
+  C-CAP PFO in both 1996 and 2021, the same as controls. Parallel analyses:
+  - `all`, the previous rule: any 1996 PFO, persistent or converted;
+  - `converted`: PFO 1996 that became scrub-shrub, marsh or water by 2021 (`--qc-strict 0`).
+
+  Outputs are in runs/v1/stats_{allcover,converted} and the grid configs
+  channel_10km_{allcover,converted}. The comparison (stats/10_landcover_compare.py) is in
+  docs/tables/landcover_compare.md and docs/figures/landcover_gap_by_unit.png.
+- **Dropped:** pixels on inland-draining networks (§2.2); in every rule, 1996 PFO that became
+  developed, cultivated or pasture by 2021.
 - **Control** must meet all four conditions:
   - persistent PFO;
   - channel distance ≥ `ctrl_min_km = 25` and above the unit's upper quartile;

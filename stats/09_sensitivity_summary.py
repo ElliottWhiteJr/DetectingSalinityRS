@@ -32,8 +32,10 @@ def label(cfg):
         return "Distance, salinity evidence: not measured fresh"
     if cfg == "channel_10km_ev_none":
         return "Distance, no salinity evidence rule"
-    if cfg == "channel_10km_allcover", "channel_10km_converted":
-        return "Distance, exposed persistent swamp only"
+    if cfg == "channel_10km_allcover":
+        return "Distance, exposed any 1996 swamp (incl. converted)"
+    if cfg == "channel_10km_converted":
+        return "Distance, exposed converted swamp only"
     if cfg.startswith("channel"):
         return "Distance: exposed <= 10 km, persistent swamp"
     _, kind, b = cfg.split("_")

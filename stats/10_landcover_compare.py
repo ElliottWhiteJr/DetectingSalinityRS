@@ -44,7 +44,7 @@ def support():
             if f.exists():
                 t.append(pd.read_csv(f).assign(seed=s, config=c))
     t = pd.concat(t, ignore_index=True)
-    t = t[t.nx >= MIN_X]
+    t = t[t.nx >= 5]  # same unit set as stats/09 (tests need >= 5 exposed pixels)
     g = (t.groupby(["config", "hypothesis", "seed"])
          .agg(units=("ctrl_unit", "nunique"), pct=("supported", lambda x: 100 * x.mean()),
               eff=("eff", "median")).reset_index())
@@ -117,7 +117,7 @@ def main():
     both = g.dropna(subset=["gap_persistent_p50", "gap_converted_p50"])
     pooled = {m: (g[f"gap_all_{m}"].median(), g[f"gap_persistent_{m}"].median()) for m in ("p50", "gs")}
     lines = ["# Land-cover change and the exposed:control comparison", "",
-             f"Units with >= {MIN_X} exposed pixels; % of units supporting, mean (range) over 3 seeds.", "",
+             f"Units with a test (>= 5 exposed pixels), as in stats/09; % of units supporting, mean (range) over 3 seeds.", "",
              "Units tested: " + ", ".join(f"{CFG[k]} {v}" for k, v in u.items()), "", md(w), "",
              "## Median EVI gap by exposed land cover (seed 0, last epoch 2016-2025)", "",
              f"Units: {len(g)}; units with >= 5 converted exposed pixels: {len(both)}.",
