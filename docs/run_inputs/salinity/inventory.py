@@ -110,10 +110,10 @@ def main():
     h1 = [Line2D([], [], marker="o", ls="", ms=7, mfc=c, mec="white", label=l) for *_, c, l in classes]
     h2 = [Line2D([], [], marker=marker[s], ls="", ms=7, mfc="#6b6b6b", mec="white",
                  label=f"{s} ({int((pg.source == s).sum())})") for s in srcs]
-    l1 = ax.legend(handles=h1, title="Station p90 salinity (ppt)", loc="lower left", fontsize=8,
+    l1 = ax.legend(handles=h1, title="Station p90 salinity (ppt)", loc="center left", bbox_to_anchor=(0.62, 0.40), fontsize=8,
                    title_fontsize=8.5, frameon=False)
     ax.add_artist(l1)
-    ax.legend(handles=h2, title="Source (stations with ≥ 10 results)", loc="upper right", fontsize=8,
+    ax.legend(handles=h2, title="Source (stations with ≥ 10 results)", loc="center left", bbox_to_anchor=(0.55, 0.62), fontsize=8,
               title_fontsize=8.5, frameon=False)
     ax.set_title(f"Pacific coastal frame: {len(pg):,} surface salinity stations in {pg.hu4.nunique()} of "
                  f"{len(p4)} HU4s", fontsize=11, loc="left")

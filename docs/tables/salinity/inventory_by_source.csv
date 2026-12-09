@@ -1,0 +1,13 @@
+coast,source,stations,results_or_days,salty_p90_ge_2ppt,median_last_year
+Atlantic,NOAA CO-OPS,14,77310,14,2026.0
+Atlantic,USGS continuous (NWIS daily),422,1432627,161,2026.0
+Gulf,CRMS (Louisiana CPRA),580,2386414,430,2026.0
+Gulf,NOAA CO-OPS,8,27434,8,2026.0
+Gulf,TWDB datasondes (Texas),126,182896,125,2013.5
+Gulf,USGS continuous (NWIS daily),175,614845,92,2025.0
+Gulf,WQP (USGS + EPA WQX),2836,429627,1567,2017.0
+Pacific,CDEC (California DWR),164,656305,36,2026.0
+Pacific,CEDEN (California Water Boards),1156,70695,335,2019.0
+Pacific,IOOS ERDDAP (CeNCOOS/SCCOOS/NANOOS),120,147034,120,2013.5
+Pacific,USGS continuous (NWIS daily),33,57462,2,2014.0
+Pacific,WQP (USGS + EPA WQX),3618,766731,1858,2008.0
