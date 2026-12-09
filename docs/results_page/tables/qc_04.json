@@ -1,0 +1,1447 @@
+{
+  "mode": "channel",
+  "fail": [],
+  "info": {
+    "rivers_outlet_gt2km": [
+      {
+        "river_id": "20000100014779",
+        "river_name": "",
+        "outlet_salt_km": 8.465,
+        "n": 322
+      },
+      {
+        "river_id": "15000900015299",
+        "river_name": "",
+        "outlet_salt_km": 11.376,
+        "n": 278
+      },
+      {
+        "river_id": "15000900025397",
+        "river_name": "",
+        "outlet_salt_km": 44.816,
+        "n": 212
+      },
+      {
+        "river_id": "20000100002161",
+        "river_name": "Bayou Cutler",
+        "outlet_salt_km": 2.8094,
+        "n": 184
+      },
+      {
+        "river_id": "30000100012693",
+        "river_name": "",
+        "outlet_salt_km": 23.891,
+        "n": 173
+      },
+      {
+        "river_id": "15000900018580",
+        "river_name": "",
+        "outlet_salt_km": 17.762,
+        "n": 170
+      },
+      {
+        "river_id": "20000200001748",
+        "river_name": "New Pass",
+        "outlet_salt_km": 3.1214,
+        "n": 161
+      },
+      {
+        "river_id": "15000900043198",
+        "river_name": "",
+        "outlet_salt_km": 41.171,
+        "n": 135
+      },
+      {
+        "river_id": "15000900014950",
+        "river_name": "",
+        "outlet_salt_km": 43.038,
+        "n": 128
+      },
+      {
+        "river_id": "15000900017701",
+        "river_name": "",
+        "outlet_salt_km": 40.692,
+        "n": 125
+      },
+      {
+        "river_id": "20000100022293",
+        "river_name": "",
+        "outlet_salt_km": 8.3667,
+        "n": 86
+      },
+      {
+        "river_id": "15000900002162",
+        "river_name": "",
+        "outlet_salt_km": 42.121,
+        "n": 84
+      },
+      {
+        "river_id": "30000800012576",
+        "river_name": "Tiger Creek",
+        "outlet_salt_km": 13.797,
+        "n": 84
+      },
+      {
+        "river_id": "15000900041874",
+        "river_name": "Woods Creek",
+        "outlet_salt_km": 21.836,
+        "n": 80
+      },
+      {
+        "river_id": "20000200019493",
+        "river_name": "",
+        "outlet_salt_km": 2.1269,
+        "n": 79
+      },
+      {
+        "river_id": "15000900022248",
+        "river_name": "",
+        "outlet_salt_km": 37.933,
+        "n": 76
+      },
+      {
+        "river_id": "20000100020646",
+        "river_name": "",
+        "outlet_salt_km": 9.6729,
+        "n": 75
+      },
+      {
+        "river_id": "30000800021298",
+        "river_name": "",
+        "outlet_salt_km": 8.9978,
+        "n": 70
+      },
+      {
+        "river_id": "20000200055608",
+        "river_name": "",
+        "outlet_salt_km": 8.4817,
+        "n": 67
+      },
+      {
+        "river_id": "15000900003813",
+        "river_name": "",
+        "outlet_salt_km": 3.6501,
+        "n": 60
+      },
+      {
+        "river_id": "15000900051516",
+        "river_name": "",
+        "outlet_salt_km": 44.816,
+        "n": 60
+      },
+      {
+        "river_id": "30000100019656",
+        "river_name": "",
+        "outlet_salt_km": 20.353,
+        "n": 59
+      },
+      {
+        "river_id": "30000100011755",
+        "river_name": "",
+        "outlet_salt_km": 9.3072,
+        "n": 51
+      },
+      {
+        "river_id": "30000800057959",
+        "river_name": "",
+        "outlet_salt_km": 12.784,
+        "n": 51
+      },
+      {
+        "river_id": "15000900026660",
+        "river_name": "",
+        "outlet_salt_km": 52.773,
+        "n": 50
+      },
+      {
+        "river_id": "15000900001525",
+        "river_name": "",
+        "outlet_salt_km": 54.783,
+        "n": 46
+      },
+      {
+        "river_id": "30000100000468",
+        "river_name": "",
+        "outlet_salt_km": 13.398,
+        "n": 45
+      },
+      {
+        "river_id": "15000900001522",
+        "river_name": "",
+        "outlet_salt_km": 53.237,
+        "n": 44
+      },
+      {
+        "river_id": "15000900034384",
+        "river_name": "",
+        "outlet_salt_km": 43.169,
+        "n": 44
+      },
+      {
+        "river_id": "15000900018367",
+        "river_name": "",
+        "outlet_salt_km": 54.445,
+        "n": 42
+      },
+      {
+        "river_id": "15000900021971",
+        "river_name": "",
+        "outlet_salt_km": 20.1,
+        "n": 42
+      },
+      {
+        "river_id": "30000100000410",
+        "river_name": "",
+        "outlet_salt_km": 13.71,
+        "n": 42
+      },
+      {
+        "river_id": "15000900021594",
+        "river_name": "",
+        "outlet_salt_km": 36.041,
+        "n": 40
+      },
+      {
+        "river_id": "15000900023695",
+        "river_name": "",
+        "outlet_salt_km": 42.013,
+        "n": 39
+      },
+      {
+        "river_id": "30000800037226",
+        "river_name": "",
+        "outlet_salt_km": 5.821,
+        "n": 38
+      },
+      {
+        "river_id": "20000100000599",
+        "river_name": "Bayou des Saules",
+        "outlet_salt_km": 8.3536,
+        "n": 37
+      },
+      {
+        "river_id": "15000900025568",
+        "river_name": "",
+        "outlet_salt_km": 40.827,
+        "n": 35
+      },
+      {
+        "river_id": "20000200062086",
+        "river_name": "",
+        "outlet_salt_km": 3.9157,
+        "n": 35
+      },
+      {
+        "river_id": "15000900033049",
+        "river_name": "",
+        "outlet_salt_km": 54.882,
+        "n": 32
+      },
+      {
+        "river_id": "30000100000477",
+        "river_name": "",
+        "outlet_salt_km": 10.296,
+        "n": 30
+      },
+      {
+        "river_id": "15000900027411",
+        "river_name": "",
+        "outlet_salt_km": 32.107,
+        "n": 29
+      },
+      {
+        "river_id": "15000900001413",
+        "river_name": "",
+        "outlet_salt_km": 52.186,
+        "n": 28
+      },
+      {
+        "river_id": "15000900022941",
+        "river_name": "",
+        "outlet_salt_km": 42.939,
+        "n": 28
+      },
+      {
+        "river_id": "20000200000299",
+        "river_name": "",
+        "outlet_salt_km": 9.5583,
+        "n": 28
+      },
+      {
+        "river_id": "30000100000400",
+        "river_name": "",
+        "outlet_salt_km": 23.039,
+        "n": 28
+      },
+      {
+        "river_id": "15000900001654",
+        "river_name": "",
+        "outlet_salt_km": 43.646,
+        "n": 27
+      },
+      {
+        "river_id": "20000200000926",
+        "river_name": "",
+        "outlet_salt_km": 5.4684,
+        "n": 26
+      },
+      {
+        "river_id": "20000200043219",
+        "river_name": "",
+        "outlet_salt_km": 10.821,
+        "n": 26
+      },
+      {
+        "river_id": "20000200066182",
+        "river_name": "",
+        "outlet_salt_km": 5.0238,
+        "n": 26
+      },
+      {
+        "river_id": "15000900018709",
+        "river_name": "",
+        "outlet_salt_km": 36.357,
+        "n": 25
+      },
+      {
+        "river_id": "15000900051429",
+        "river_name": "",
+        "outlet_salt_km": 41.9,
+        "n": 25
+      },
+      {
+        "river_id": "15000900015095",
+        "river_name": "",
+        "outlet_salt_km": 40.697,
+        "n": 24
+      },
+      {
+        "river_id": "15000900023319",
+        "river_name": "",
+        "outlet_salt_km": 3.1001,
+        "n": 24
+      },
+      {
+        "river_id": "15000900044132",
+        "river_name": "",
+        "outlet_salt_km": 37.111,
+        "n": 24
+      },
+      {
+        "river_id": "20000200070209",
+        "river_name": "",
+        "outlet_salt_km": 3.9568,
+        "n": 24
+      },
+      {
+        "river_id": "30000100000631",
+        "river_name": "",
+        "outlet_salt_km": 14.607,
+        "n": 24
+      },
+      {
+        "river_id": "30000800014424",
+        "river_name": "",
+        "outlet_salt_km": 34.116,
+        "n": 24
+      },
+      {
+        "river_id": "15000900015689",
+        "river_name": "",
+        "outlet_salt_km": 43.35,
+        "n": 23
+      },
+      {
+        "river_id": "30000600000058",
+        "river_name": "",
+        "outlet_salt_km": 19.754,
+        "n": 22
+      },
+      {
+        "river_id": "15000900001402",
+        "river_name": "",
+        "outlet_salt_km": 56.296,
+        "n": 21
+      },
+      {
+        "river_id": "15000900019785",
+        "river_name": "",
+        "outlet_salt_km": 37.215,
+        "n": 21
+      },
+      {
+        "river_id": "15000900022264",
+        "river_name": "",
+        "outlet_salt_km": 44.025,
+        "n": 21
+      },
+      {
+        "river_id": "30000100009838",
+        "river_name": "Trinity River",
+        "outlet_salt_km": 12.328,
+        "n": 21
+      },
+      {
+        "river_id": "15000900021755",
+        "river_name": "",
+        "outlet_salt_km": 43.272,
+        "n": 20
+      },
+      {
+        "river_id": "15000900001404",
+        "river_name": "",
+        "outlet_salt_km": 45.372,
+        "n": 19
+      },
+      {
+        "river_id": "30000800000080",
+        "river_name": "Neches River",
+        "outlet_salt_km": 7.2538,
+        "n": 19
+      },
+      {
+        "river_id": "15000900001425",
+        "river_name": "",
+        "outlet_salt_km": 39.448,
+        "n": 18
+      },
+      {
+        "river_id": "15000900014616",
+        "river_name": "",
+        "outlet_salt_km": 36.015,
+        "n": 18
+      },
+      {
+        "river_id": "15000900020391",
+        "river_name": "",
+        "outlet_salt_km": 10.926,
+        "n": 18
+      },
+      {
+        "river_id": "15000900023397",
+        "river_name": "",
+        "outlet_salt_km": 40.732,
+        "n": 18
+      },
+      {
+        "river_id": "15000900056345",
+        "river_name": "",
+        "outlet_salt_km": 29.306,
+        "n": 18
+      },
+      {
+        "river_id": "20000200038995",
+        "river_name": "",
+        "outlet_salt_km": 4.8289,
+        "n": 18
+      },
+      {
+        "river_id": "20000100000464",
+        "river_name": "",
+        "outlet_salt_km": 8.9377,
+        "n": 17
+      },
+      {
+        "river_id": "20000100022816",
+        "river_name": "Garland Canal",
+        "outlet_salt_km": 7.8782,
+        "n": 17
+      },
+      {
+        "river_id": "20000200000674",
+        "river_name": "",
+        "outlet_salt_km": 5.4684,
+        "n": 16
+      },
+      {
+        "river_id": "30000100021407",
+        "river_name": "",
+        "outlet_salt_km": 14.735,
+        "n": 16
+      },
+      {
+        "river_id": "15000900001773",
+        "river_name": "",
+        "outlet_salt_km": 42.975,
+        "n": 15
+      },
+      {
+        "river_id": "15000900029808",
+        "river_name": "",
+        "outlet_salt_km": 36.639,
+        "n": 15
+      },
+      {
+        "river_id": "20000100033093",
+        "river_name": "",
+        "outlet_salt_km": 8.4469,
+        "n": 15
+      },
+      {
+        "river_id": "30000800029241",
+        "river_name": "",
+        "outlet_salt_km": 28.488,
+        "n": 15
+      },
+      {
+        "river_id": "15000900024460",
+        "river_name": "",
+        "outlet_salt_km": 23.687,
+        "n": 14
+      },
+      {
+        "river_id": "15000900046803",
+        "river_name": "",
+        "outlet_salt_km": 50.18,
+        "n": 14
+      },
+      {
+        "river_id": "15000900048348",
+        "river_name": "",
+        "outlet_salt_km": 52.201,
+        "n": 14
+      },
+      {
+        "river_id": "20000200001051",
+        "river_name": "",
+        "outlet_salt_km": 5.0822,
+        "n": 14
+      },
+      {
+        "river_id": "30000100000560",
+        "river_name": "",
+        "outlet_salt_km": 8.6773,
+        "n": 14
+      },
+      {
+        "river_id": "30000800003302",
+        "river_name": "Cane Slough",
+        "outlet_salt_km": 24.286,
+        "n": 14
+      },
+      {
+        "river_id": "30000800013313",
+        "river_name": "",
+        "outlet_salt_km": 5.4338,
+        "n": 14
+      },
+      {
+        "river_id": "15000900002161",
+        "river_name": "",
+        "outlet_salt_km": 49.74,
+        "n": 13
+      },
+      {
+        "river_id": "15000900031841",
+        "river_name": "",
+        "outlet_salt_km": 43.231,
+        "n": 13
+      },
+      {
+        "river_id": "20000100000707",
+        "river_name": "Peterson Canal",
+        "outlet_salt_km": 10.91,
+        "n": 13
+      },
+      {
+        "river_id": "30000100000428",
+        "river_name": "",
+        "outlet_salt_km": 9.252,
+        "n": 13
+      },
+      {
+        "river_id": "30000100016181",
+        "river_name": "",
+        "outlet_salt_km": 11.093,
+        "n": 13
+      },
+      {
+        "river_id": "15000900023303",
+        "river_name": "",
+        "outlet_salt_km": 16.054,
+        "n": 12
+      },
+      {
+        "river_id": "15000900023974",
+        "river_name": "",
+        "outlet_salt_km": 36.56,
+        "n": 12
+      },
+      {
+        "river_id": "15000900035661",
+        "river_name": "",
+        "outlet_salt_km": 55.707,
+        "n": 12
+      },
+      {
+        "river_id": "15000900052571",
+        "river_name": "",
+        "outlet_salt_km": 21.876,
+        "n": 12
+      },
+      {
+        "river_id": "20000200052789",
+        "river_name": "",
+        "outlet_salt_km": 8.206,
+        "n": 12
+      },
+      {
+        "river_id": "15000900019305",
+        "river_name": "",
+        "outlet_salt_km": 40.434,
+        "n": 11
+      },
+      {
+        "river_id": "15000900023683",
+        "river_name": "",
+        "outlet_salt_km": 38.323,
+        "n": 11
+      },
+      {
+        "river_id": "15000900046329",
+        "river_name": "",
+        "outlet_salt_km": 41.411,
+        "n": 11
+      },
+      {
+        "river_id": "20000100000668",
+        "river_name": "",
+        "outlet_salt_km": 7.732,
+        "n": 11
+      },
+      {
+        "river_id": "20000200000885",
+        "river_name": "",
+        "outlet_salt_km": 3.9731,
+        "n": 11
+      },
+      {
+        "river_id": "30000100000536",
+        "river_name": "",
+        "outlet_salt_km": 15.177,
+        "n": 11
+      },
+      {
+        "river_id": "30000100000765",
+        "river_name": "",
+        "outlet_salt_km": 10.867,
+        "n": 11
+      },
+      {
+        "river_id": "30000100001570",
+        "river_name": "Dickinson Bayou",
+        "outlet_salt_km": 4.8722,
+        "n": 11
+      },
+      {
+        "river_id": "30000100009358",
+        "river_name": "",
+        "outlet_salt_km": 2.9999,
+        "n": 11
+      },
+      {
+        "river_id": "15000900002271",
+        "river_name": "",
+        "outlet_salt_km": 43.129,
+        "n": 10
+      },
+      {
+        "river_id": "15000900038541",
+        "river_name": "",
+        "outlet_salt_km": 39.063,
+        "n": 10
+      },
+      {
+        "river_id": "20000100000706",
+        "river_name": "",
+        "outlet_salt_km": 9.8005,
+        "n": 10
+      },
+      {
+        "river_id": "20000100035988",
+        "river_name": "",
+        "outlet_salt_km": 8.5797,
+        "n": 10
+      },
+      {
+        "river_id": "20000200000601",
+        "river_name": "",
+        "outlet_salt_km": 15.319,
+        "n": 10
+      },
+      {
+        "river_id": "20000200000836",
+        "river_name": "",
+        "outlet_salt_km": 27.363,
+        "n": 10
+      },
+      {
+        "river_id": "30000100000389",
+        "river_name": "",
+        "outlet_salt_km": 13.524,
+        "n": 10
+      },
+      {
+        "river_id": "15000900001780",
+        "river_name": "",
+        "outlet_salt_km": 43.669,
+        "n": 9
+      },
+      {
+        "river_id": "15000900037330",
+        "river_name": "",
+        "outlet_salt_km": 37.244,
+        "n": 9
+      },
+      {
+        "river_id": "20000100004965",
+        "river_name": "Southwest Pass",
+        "outlet_salt_km": 7.6881,
+        "n": 9
+      },
+      {
+        "river_id": "20000200000304",
+        "river_name": "",
+        "outlet_salt_km": 14.991,
+        "n": 9
+      },
+      {
+        "river_id": "20000200000742",
+        "river_name": "",
+        "outlet_salt_km": 15.541,
+        "n": 9
+      },
+      {
+        "river_id": "30000100000440",
+        "river_name": "",
+        "outlet_salt_km": 3.8009,
+        "n": 9
+      },
+      {
+        "river_id": "30000100017602",
+        "river_name": "",
+        "outlet_salt_km": 4.9504,
+        "n": 9
+      },
+      {
+        "river_id": "30000100020120",
+        "river_name": "",
+        "outlet_salt_km": 21.639,
+        "n": 9
+      },
+      {
+        "river_id": "30000800000059",
+        "river_name": "",
+        "outlet_salt_km": 31.864,
+        "n": 9
+      },
+      {
+        "river_id": "15000900011502",
+        "river_name": "",
+        "outlet_salt_km": 37.618,
+        "n": 8
+      },
+      {
+        "river_id": "15000900017264",
+        "river_name": "",
+        "outlet_salt_km": 40.825,
+        "n": 8
+      },
+      {
+        "river_id": "30000800003247",
+        "river_name": "",
+        "outlet_salt_km": 23.821,
+        "n": 8
+      },
+      {
+        "river_id": "15000900001409",
+        "river_name": "",
+        "outlet_salt_km": 44.036,
+        "n": 7
+      },
+      {
+        "river_id": "15000900002270",
+        "river_name": "",
+        "outlet_salt_km": 42.367,
+        "n": 7
+      },
+      {
+        "river_id": "15000900017960",
+        "river_name": "",
+        "outlet_salt_km": 38.899,
+        "n": 7
+      },
+      {
+        "river_id": "15000900025024",
+        "river_name": "",
+        "outlet_salt_km": 35.769,
+        "n": 7
+      },
+      {
+        "river_id": "15000900030418",
+        "river_name": "",
+        "outlet_salt_km": 41.648,
+        "n": 7
+      },
+      {
+        "river_id": "15000900033682",
+        "river_name": "",
+        "outlet_salt_km": 40.475,
+        "n": 7
+      },
+      {
+        "river_id": "15000900042274",
+        "river_name": "",
+        "outlet_salt_km": 40.147,
+        "n": 7
+      },
+      {
+        "river_id": "15000900054581",
+        "river_name": "",
+        "outlet_salt_km": 39.128,
+        "n": 7
+      },
+      {
+        "river_id": "20000200048039",
+        "river_name": "",
+        "outlet_salt_km": 11.257,
+        "n": 7
+      },
+      {
+        "river_id": "30000100000686",
+        "river_name": "",
+        "outlet_salt_km": 21.937,
+        "n": 7
+      },
+      {
+        "river_id": "30000100017221",
+        "river_name": "",
+        "outlet_salt_km": 14.746,
+        "n": 7
+      },
+      {
+        "river_id": "30000600097464",
+        "river_name": "",
+        "outlet_salt_km": 20.241,
+        "n": 7
+      },
+      {
+        "river_id": "15000900002043",
+        "river_name": "",
+        "outlet_salt_km": 42.696,
+        "n": 6
+      },
+      {
+        "river_id": "15000900018684",
+        "river_name": "",
+        "outlet_salt_km": 3.3487,
+        "n": 6
+      },
+      {
+        "river_id": "15000900035327",
+        "river_name": "",
+        "outlet_salt_km": 8.909,
+        "n": 6
+      },
+      {
+        "river_id": "15000900046330",
+        "river_name": "",
+        "outlet_salt_km": 39.331,
+        "n": 6
+      },
+      {
+        "river_id": "15000900046331",
+        "river_name": "",
+        "outlet_salt_km": 40.293,
+        "n": 6
+      },
+      {
+        "river_id": "15000900015025",
+        "river_name": "",
+        "outlet_salt_km": 39.398,
+        "n": 5
+      },
+      {
+        "river_id": "15000900034379",
+        "river_name": "",
+        "outlet_salt_km": 50.18,
+        "n": 5
+      },
+      {
+        "river_id": "15000900041119",
+        "river_name": "",
+        "outlet_salt_km": 43.217,
+        "n": 5
+      },
+      {
+        "river_id": "15000900044112",
+        "river_name": "",
+        "outlet_salt_km": 39.068,
+        "n": 5
+      },
+      {
+        "river_id": "15000900054594",
+        "river_name": "",
+        "outlet_salt_km": 42.769,
+        "n": 5
+      },
+      {
+        "river_id": "20000100031526",
+        "river_name": "",
+        "outlet_salt_km": 5.9037,
+        "n": 5
+      },
+      {
+        "river_id": "20000200000131",
+        "river_name": "",
+        "outlet_salt_km": 10.847,
+        "n": 5
+      },
+      {
+        "river_id": "20000200050023",
+        "river_name": "",
+        "outlet_salt_km": 9.4449,
+        "n": 5
+      },
+      {
+        "river_id": "20000200061722",
+        "river_name": "",
+        "outlet_salt_km": 4.679,
+        "n": 5
+      },
+      {
+        "river_id": "20000200062476",
+        "river_name": "",
+        "outlet_salt_km": 19.858,
+        "n": 5
+      },
+      {
+        "river_id": "20000200066779",
+        "river_name": "",
+        "outlet_salt_km": 8.6858,
+        "n": 5
+      },
+      {
+        "river_id": "30000100000482",
+        "river_name": "",
+        "outlet_salt_km": 19.475,
+        "n": 5
+      },
+      {
+        "river_id": "30000100000565",
+        "river_name": "",
+        "outlet_salt_km": 13.49,
+        "n": 5
+      },
+      {
+        "river_id": "30000100000769",
+        "river_name": "",
+        "outlet_salt_km": 9.0208,
+        "n": 5
+      },
+      {
+        "river_id": "15000900001794",
+        "river_name": "",
+        "outlet_salt_km": 37.43,
+        "n": 4
+      },
+      {
+        "river_id": "15000900017345",
+        "river_name": "",
+        "outlet_salt_km": 30.152,
+        "n": 4
+      },
+      {
+        "river_id": "15000900034353",
+        "river_name": "",
+        "outlet_salt_km": 38.334,
+        "n": 4
+      },
+      {
+        "river_id": "15000900041853",
+        "river_name": "",
+        "outlet_salt_km": 6.0358,
+        "n": 4
+      },
+      {
+        "river_id": "15001000001500",
+        "river_name": "Lake Drain",
+        "outlet_salt_km": 23.797,
+        "n": 4
+      },
+      {
+        "river_id": "20000100000493",
+        "river_name": "",
+        "outlet_salt_km": 6.0814,
+        "n": 4
+      },
+      {
+        "river_id": "20000200001102",
+        "river_name": "",
+        "outlet_salt_km": 11.331,
+        "n": 4
+      },
+      {
+        "river_id": "20000200038424",
+        "river_name": "",
+        "outlet_salt_km": 15.581,
+        "n": 4
+      },
+      {
+        "river_id": "30000100000569",
+        "river_name": "",
+        "outlet_salt_km": 7.1548,
+        "n": 4
+      },
+      {
+        "river_id": "15000900002231",
+        "river_name": "",
+        "outlet_salt_km": 20.255,
+        "n": 3
+      },
+      {
+        "river_id": "15000900055806",
+        "river_name": "",
+        "outlet_salt_km": 44.907,
+        "n": 3
+      },
+      {
+        "river_id": "20000100028557",
+        "river_name": "",
+        "outlet_salt_km": 5.8659,
+        "n": 3
+      },
+      {
+        "river_id": "20000200000640",
+        "river_name": "",
+        "outlet_salt_km": 11.878,
+        "n": 3
+      },
+      {
+        "river_id": "20000200041054",
+        "river_name": "",
+        "outlet_salt_km": 15.678,
+        "n": 3
+      },
+      {
+        "river_id": "30000100000508",
+        "river_name": "",
+        "outlet_salt_km": 10.565,
+        "n": 3
+      },
+      {
+        "river_id": "30000100000578",
+        "river_name": "",
+        "outlet_salt_km": 10.105,
+        "n": 3
+      },
+      {
+        "river_id": "30000100023921",
+        "river_name": "",
+        "outlet_salt_km": 10.783,
+        "n": 3
+      },
+      {
+        "river_id": "30000800000024",
+        "river_name": "",
+        "outlet_salt_km": 32.325,
+        "n": 3
+      },
+      {
+        "river_id": "30000800024455",
+        "river_name": "Walnut Run",
+        "outlet_salt_km": 19.966,
+        "n": 3
+      },
+      {
+        "river_id": "15000900001997",
+        "river_name": "",
+        "outlet_salt_km": 19.937,
+        "n": 2
+      },
+      {
+        "river_id": "15000900002055",
+        "river_name": "",
+        "outlet_salt_km": 49.248,
+        "n": 2
+      },
+      {
+        "river_id": "15000900002174",
+        "river_name": "",
+        "outlet_salt_km": 34.787,
+        "n": 2
+      },
+      {
+        "river_id": "15000900002355",
+        "river_name": "",
+        "outlet_salt_km": 20.352,
+        "n": 2
+      },
+      {
+        "river_id": "15000900012403",
+        "river_name": "",
+        "outlet_salt_km": 7.0793,
+        "n": 2
+      },
+      {
+        "river_id": "15000900035011",
+        "river_name": "",
+        "outlet_salt_km": 38.244,
+        "n": 2
+      },
+      {
+        "river_id": "15000900037550",
+        "river_name": "",
+        "outlet_salt_km": 35.05,
+        "n": 2
+      },
+      {
+        "river_id": "15000900040417",
+        "river_name": "",
+        "outlet_salt_km": 41.845,
+        "n": 2
+      },
+      {
+        "river_id": "15000900041363",
+        "river_name": "",
+        "outlet_salt_km": 38.955,
+        "n": 2
+      },
+      {
+        "river_id": "15000900042290",
+        "river_name": "",
+        "outlet_salt_km": 40.929,
+        "n": 2
+      },
+      {
+        "river_id": "15000900045150",
+        "river_name": "",
+        "outlet_salt_km": 37.527,
+        "n": 2
+      },
+      {
+        "river_id": "15000900053014",
+        "river_name": "",
+        "outlet_salt_km": 39.813,
+        "n": 2
+      },
+      {
+        "river_id": "15000900053015",
+        "river_name": "",
+        "outlet_salt_km": 38.37,
+        "n": 2
+      },
+      {
+        "river_id": "15000900053035",
+        "river_name": "",
+        "outlet_salt_km": 39.965,
+        "n": 2
+      },
+      {
+        "river_id": "15000900054564",
+        "river_name": "",
+        "outlet_salt_km": 38.751,
+        "n": 2
+      },
+      {
+        "river_id": "15000900055807",
+        "river_name": "",
+        "outlet_salt_km": 41.535,
+        "n": 2
+      },
+      {
+        "river_id": "15000900056159",
+        "river_name": "",
+        "outlet_salt_km": 41.161,
+        "n": 2
+      },
+      {
+        "river_id": "20000100000601",
+        "river_name": "",
+        "outlet_salt_km": 6.0897,
+        "n": 2
+      },
+      {
+        "river_id": "20000200030172",
+        "river_name": "",
+        "outlet_salt_km": 2.9934,
+        "n": 2
+      },
+      {
+        "river_id": "20000200038955",
+        "river_name": "",
+        "outlet_salt_km": 2.8033,
+        "n": 2
+      },
+      {
+        "river_id": "20000200062194",
+        "river_name": "",
+        "outlet_salt_km": 7.4587,
+        "n": 2
+      },
+      {
+        "river_id": "20000200070126",
+        "river_name": "",
+        "outlet_salt_km": 13.75,
+        "n": 2
+      },
+      {
+        "river_id": "30000100024075",
+        "river_name": "",
+        "outlet_salt_km": 14.848,
+        "n": 2
+      },
+      {
+        "river_id": "30000800000017",
+        "river_name": "",
+        "outlet_salt_km": 44.883,
+        "n": 2
+      },
+      {
+        "river_id": "15000900001399",
+        "river_name": "",
+        "outlet_salt_km": 43.409,
+        "n": 1
+      },
+      {
+        "river_id": "15000900001674",
+        "river_name": "",
+        "outlet_salt_km": 38.445,
+        "n": 1
+      },
+      {
+        "river_id": "15000900002039",
+        "river_name": "",
+        "outlet_salt_km": 43.825,
+        "n": 1
+      },
+      {
+        "river_id": "15000900002148",
+        "river_name": "",
+        "outlet_salt_km": 42.42,
+        "n": 1
+      },
+      {
+        "river_id": "15000900018712",
+        "river_name": "",
+        "outlet_salt_km": 41.669,
+        "n": 1
+      },
+      {
+        "river_id": "15000900026729",
+        "river_name": "",
+        "outlet_salt_km": 43.114,
+        "n": 1
+      },
+      {
+        "river_id": "15000900026733",
+        "river_name": "",
+        "outlet_salt_km": 38.126,
+        "n": 1
+      },
+      {
+        "river_id": "15000900032807",
+        "river_name": "",
+        "outlet_salt_km": 26.033,
+        "n": 1
+      },
+      {
+        "river_id": "15000900035003",
+        "river_name": "",
+        "outlet_salt_km": 40.807,
+        "n": 1
+      },
+      {
+        "river_id": "15000900035654",
+        "river_name": "",
+        "outlet_salt_km": 39.737,
+        "n": 1
+      },
+      {
+        "river_id": "15000900041404",
+        "river_name": "",
+        "outlet_salt_km": 44.025,
+        "n": 1
+      },
+      {
+        "river_id": "15000900043900",
+        "river_name": "",
+        "outlet_salt_km": 36.803,
+        "n": 1
+      },
+      {
+        "river_id": "15000900044239",
+        "river_name": "",
+        "outlet_salt_km": 48.91,
+        "n": 1
+      },
+      {
+        "river_id": "15000900056142",
+        "river_name": "",
+        "outlet_salt_km": 39.647,
+        "n": 1
+      },
+      {
+        "river_id": "20000100000700",
+        "river_name": "",
+        "outlet_salt_km": 2.2832,
+        "n": 1
+      },
+      {
+        "river_id": "20000100003821",
+        "river_name": "",
+        "outlet_salt_km": 5.335,
+        "n": 1
+      },
+      {
+        "river_id": "20000100033951",
+        "river_name": "",
+        "outlet_salt_km": 2.1118,
+        "n": 1
+      },
+      {
+        "river_id": "20000200000621",
+        "river_name": "",
+        "outlet_salt_km": 10.887,
+        "n": 1
+      },
+      {
+        "river_id": "20000200000646",
+        "river_name": "",
+        "outlet_salt_km": 18.893,
+        "n": 1
+      },
+      {
+        "river_id": "20000200029593",
+        "river_name": "",
+        "outlet_salt_km": 2.578,
+        "n": 1
+      },
+      {
+        "river_id": "20000200048044",
+        "river_name": "",
+        "outlet_salt_km": 17.905,
+        "n": 1
+      },
+      {
+        "river_id": "20000200070680",
+        "river_name": "",
+        "outlet_salt_km": 33.259,
+        "n": 1
+      },
+      {
+        "river_id": "30000100000570",
+        "river_name": "",
+        "outlet_salt_km": 2.8283,
+        "n": 1
+      },
+      {
+        "river_id": "30000100000673",
+        "river_name": "",
+        "outlet_salt_km": 16.131,
+        "n": 1
+      },
+      {
+        "river_id": "30000100000753",
+        "river_name": "",
+        "outlet_salt_km": 14.295,
+        "n": 1
+      },
+      {
+        "river_id": "30000100000825",
+        "river_name": "",
+        "outlet_salt_km": 10.524,
+        "n": 1
+      },
+      {
+        "river_id": "30000100007528",
+        "river_name": "",
+        "outlet_salt_km": 19.663,
+        "n": 1
+      },
+      {
+        "river_id": "30000800005213",
+        "river_name": "",
+        "outlet_salt_km": 39.892,
+        "n": 1
+      },
+      {
+        "river_id": "30000800011652",
+        "river_name": "",
+        "outlet_salt_km": 6.431,
+        "n": 1
+      },
+      {
+        "river_id": "30000800018282",
+        "river_name": "",
+        "outlet_salt_km": 46.289,
+        "n": 1
+      }
+    ],
+    "controls_removed_near_salt_edge": [
+      {
+        "river_id": "20000100004965",
+        "river_name": "Southwest Pass",
+        "n": 565,
+        "median_dmet": 87.649,
+        "median_salt_km": 0.2483
+      },
+      {
+        "river_id": "20000200001872",
+        "river_name": "Lower Atchafalaya River",
+        "n": 145,
+        "median_dmet": 26.849,
+        "median_salt_km": 2.3439
+      },
+      {
+        "river_id": "20000200002615",
+        "river_name": "Weeks Bay Channel",
+        "n": 91,
+        "median_dmet": 30.45,
+        "median_salt_km": 4.455
+      },
+      {
+        "river_id": "20000100002161",
+        "river_name": "Bayou Cutler",
+        "n": 87,
+        "median_dmet": 29.325,
+        "median_salt_km": 3.9732
+      },
+      {
+        "river_id": "20000200001788",
+        "river_name": "Mermentau River Navigational Channel",
+        "n": 8,
+        "median_dmet": 95.296,
+        "median_salt_km": 3.8
+      },
+      {
+        "river_id": "20000200001993",
+        "river_name": "Four Mile Cutoff",
+        "n": 8,
+        "median_dmet": 72.1315,
+        "median_salt_km": 4.8222
+      },
+      {
+        "river_id": "15000900003434",
+        "river_name": "Aucilla River",
+        "n": 7,
+        "median_dmet": 85.64,
+        "median_salt_km": 4.6681
+      },
+      {
+        "river_id": "20000100001309",
+        "river_name": "Blue Hammock Bayou",
+        "n": 6,
+        "median_dmet": 42.614,
+        "median_salt_km": 1.0439
+      },
+      {
+        "river_id": "20000100014779",
+        "river_name": "",
+        "n": 1,
+        "median_dmet": 25.006,
+        "median_salt_km": 3.975
+      }
+    ]
+  }
+}
