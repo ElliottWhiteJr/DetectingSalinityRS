@@ -1,0 +1,252 @@
+<title>Coastal Salinity Summary</title>
+<meta name="claude:search" content="A methods and results write-up for a Landsat EVI study of vegetation change downstream versus upstream of the salt-water edge on coastal rivers. It reads like a report: a headline chart of hypothesis support, then sections on the study frame, drainage screening, measured salinity evidence, groundwater context and results, each with maps and figures. Also known as a progress report or analysis summary.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a document to read, scanned by colleagues
+   IDEA weekly leader page: a red tab, a full-width finding, ruled panels
+   PICTURE hypothesis support bars (distance rule, 3 seeds) with seed range and 75% line
+   COLOUR white, ink #121212, red #e3120b accent, slate #2e6f8e marks, pale #e3ecf0 panels
+   TYPE Source Serif 4 600 display + Inter text
+   LAYOUT title and key figures across the top, chart full width beneath; text 16px in one column with figures beside or below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--mute:light-dark(#555b60,#a3b0b8);--red:light-dark(#e3120b,#ff5a4f);--slate:light-dark(#2e6f8e,#6fb0cf);--pale:light-dark(#e3ecf0,#1b2930);--rule:light-dark(#cfd8dc,#2c3c44);--fig:light-dark(#ffffff,#f4f6f7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:14px}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px);max-width:30ch}
+h2{font-size:clamp(24px,2.6vw,30px);margin-bottom:12px}
+h3{font-size:17px;margin:22px 0 6px}
+.lede{font-size:18px;max-width:68ch;margin:14px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:0;margin-top:26px;border-top:1px solid var(--ink)}
+.kpis div{padding:12px 14px 12px 0;border-right:1px solid var(--rule)}
+.kpis div:last-child{border-right:0}
+.kpis b{display:block;font:600 clamp(26px,3vw,34px)/1.1 "Source Serif 4",Georgia,serif;white-space:nowrap}
+.kpis span{font-size:14px;color:var(--mute)}
+.chart{margin-top:28px;background:var(--pale);padding:20px clamp(14px,2vw,24px)}
+.chart h3{margin:0 0 4px;font-size:18px}
+.chart p.note{margin:0 0 14px;font-size:14px;color:var(--mute)}
+.row{display:grid;grid-template-columns:minmax(8em,20em) minmax(0,1fr) 4.5em 4.5em;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.row.head{font-weight:600;border-bottom:1px solid var(--ink)}
+.track{position:relative;height:18px}
+.track .ln{position:absolute;top:-6px;bottom:-6px;border-left:1px dashed var(--red)}
+.track .bar{position:absolute;left:0;top:3px;height:12px;background:var(--slate);border-radius:0 4px 4px 0}
+.track .bar.hi{background:var(--red)}
+.track .rng{position:absolute;top:8px;height:2px;background:var(--ink)}
+.track .alt{position:absolute;top:0;width:3px;height:18px;background:var(--ink);opacity:.55;border-radius:2px}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .h{display:flex;gap:6px}.row .h b{white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle;background:var(--slate)}
+.sec{border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.prose{max-width:70ch}
+.prose p,.prose li{margin:0 0 10px}
+.prose ul{padding-left:20px;margin:0 0 10px}
+figure{margin:0 0 18px}
+figure img{display:block;width:100%;height:auto;background:var(--fig);border:1px solid var(--rule)}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+.scroll{overflow-x:auto;margin:6px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{border-bottom:1px solid var(--ink);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.caveat{background:var(--pale);padding:12px 14px;font-size:15px;margin:10px 0 16px}
+.figs2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+footer{font-size:14px;color:var(--mute)}
+code{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:820px){.two,.figs2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 3.6em 3.6em;row-gap:2px}.row .track{grid-column:1/-1;order:5}.row.head .track{display:none}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<header class="band">
+<div class="wrap">
+<span class="tab">Analysis summary, 9 December 2026</span>
+<h1>Vegetation below the salt edge is browner, and the gap holds after the salinity screens</h1>
+<p class="lede">Across 18 river control units on the Gulf coast, exposed marsh (within 10 channel-km below the measured salt reach) has lower median EVI than its upstream control in most units, and the difference in EVI distributions is supported in 86% of units. The trend tests (H2) are weaker. Every exposed reach now rests on measured salinity, and inland backswamp pixels are excluded.</p>
+<div class="kpis">
+<div><b>86%</b><span>units support H1B, 3-seed mean</span></div>
+<div><b>79%</b><span>units support H3A (growing season)</span></div>
+<div><b>67%</b><span>units support H1A, up from 60% without the evidence rule</span></div>
+<div><b>48 of 376</b><span>sampled rivers with salinity substantiated</span></div>
+<div><b>3,220</b><span>inland-drainage pixels dropped (seed 0)</span></div>
+</div>
+
+<div class="chart">
+<h3>Share of control units supporting each hypothesis, distance rule with salinity evidence</h3>
+<p class="note">Bar = mean of 3 pixel-sample seeds, line = seed range, tick = same rule without the evidence requirement. Red bars reach the 75% "best supported" line.</p>
+<div id="bars"></div>
+<div class="legend"><span><i></i>Mean, 3 seeds</span><span><i style="background:var(--red)"></i>Mean at or above 75%</span><span><i style="background:var(--ink);width:3px;height:12px;opacity:.55"></i>No evidence rule</span><span><i style="background:none;border-left:1px dashed var(--red);width:1px;height:12px"></i>75% line</span></div>
+</div>
+</div>
+</header>
+
+<section class="band sec"><div class="wrap two">
+<div class="prose">
+<h2>The frame covers three coasts, but the tested units are all on the Gulf so far</h2>
+<p>The study extends White &amp; Kaplan (2021) from Gulf rivers to coastal HU4 basins on the Gulf, Atlantic and Pacific coasts. Landsat surface reflectance is composited to EVI on a 30 m grid (EPSG:5070) in 256-pixel tiles, summarised in five-year epochs from 1986–1995 to 2016–2025.</p>
+<p>Sampling draws two rivers per HU4 by size stratum. Within each river, the "exposed" pixels are those within 10 km downstream of the salt-water edge, and "controls" are upstream on the same network.</p>
+<p>The primary endpoint is the trend in median EVI, exposed minus control. AUC is reported only as a description.</p>
+<h3>Salt-water edge</h3>
+<p>The edge is built from the C-CAP 1996 estuarine classes plus the coastline. Distance to the edge is measured downstream along NHDPlus HR flowlines (channel-km). There is also a 5 km straight-line rule that keeps controls clear of other estuaries.</p>
+</div>
+<div>
+<figure><img src="figs/coastal_watersheds.png" alt="Map of coastal HU4 watersheds on the Gulf, Atlantic and Pacific coasts"><figcaption>Coastal HU4 frame by coast.</figcaption></figure>
+<figure><img src="figs/salt_edge_la_tx.png" alt="Salt-water edge map for Louisiana and Texas"><figcaption>C-CAP 1996 salt-water edge, Louisiana and Texas.</figcaption></figure>
+</div>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+<div class="prose">
+<h2>Backswamp pixels that drain only inland are removed</h2>
+<p>Each pixel is assigned to the river it drains to. The first choice is its NHDPlus HR catchment. If that fails, it goes to the nearest network flowline within 1.5 km in the same HU12. A pixel that matches neither is left unassigned.</p>
+<p>Each pixel's outlet is then classed:</p>
+<ul>
+<li><b>edge</b>: the outlet touches the salt edge or lies within 2 km of it;</li>
+<li><b>coastal water</b>: the outlet lies within 500 m of NHD water polygons that reach the edge, the coastline or the sea;</li>
+<li><b>inland</b>: anything else. These pixels are dropped.</li>
+</ul>
+<div class="scroll"><table>
+<thead><tr><th>Seed 0</th><th class="n">Pixels</th></tr></thead>
+<tbody>
+<tr><td>Catchment assignment</td><td class="n">59,681</td></tr>
+<tr><td>HU12 flowline fallback</td><td class="n">1,828</td></tr>
+<tr><td>Unassigned</td><td class="n">379</td></tr>
+<tr><td>Outlet class: edge</td><td class="n">56,245</td></tr>
+<tr><td>Outlet class: coastal water</td><td class="n">1,218</td></tr>
+<tr><td>Outlet class: inland</td><td class="n">4,046</td></tr>
+<tr><td>Dropped in channel mode (156 networks)</td><td class="n">3,220</td></tr>
+</tbody></table></div>
+<p>QC: 928 control candidates that sat near another edge were removed on 8 rivers, and 42 rivers end more than 2 km from the edge. All gates pass.</p>
+</div>
+<figure><img src="figs/qc04_review_map.png" alt="QC review map of exposed, control and dropped pixels"><figcaption>Step 04 QC review map: exposed, control and dropped pixels.</figcaption></figure>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<div class="two">
+<div class="prose">
+<h2>Measured salinity now decides which rivers can have exposed pixels</h2>
+<p>Surface-water records were pooled from public sources. Readings were converted to PSS-78; specific conductance was converted to salinity. Stations were kept if they are on channel-type sites, have at least 3 results and lie within 500 m of the sampled network. Each kept station was snapped to its river.</p>
+<p>Each river gets one of three classes:</p>
+<ul>
+<li><b>Substantiated</b>: a station within 10 channel-km of the edge has p90 ≥ 0.5 ppt.</li>
+<li><b>Measured fresh</b>: stations are there, but none is that salty.</li>
+<li><b>No data</b>: no station is there.</li>
+</ul>
+<p>The current rule requires <b>substantiated</b> for exposed pixels. Two looser variants run in the sensitivity grid: one excludes only rivers measured fresh, the other has no evidence rule.</p>
+<h3>Salt reach and the control limit</h3>
+<p>Walking upstream over stations with at least 10 results, the salt reach is the farthest station with p90 ≥ 2 ppt. The walk stops at two consecutive fresh stations (p90 &lt; 0.5).</p>
+<p>Controls must start beyond the reach plus 5 km. An earlier 0.5 ppt threshold overreached on hard fresh water in Texas bayous (Cedar, New, Chocolate). At 2 ppt, Cedar and New bayous get their own controls back.</p>
+</div>
+<div>
+<div class="scroll"><table>
+<thead><tr><th>Coast</th><th>Source</th><th class="n">Stations</th><th class="n">p90 ≥ 2 ppt</th></tr></thead>
+<tbody id="inv"></tbody></table></div>
+<p style="font-size:14px;color:var(--mute)">Stations with at least 10 results or days. Atlantic WQP is fetched only for sampled HUC8s. NERRS SWMP is not used (project decision). Washington EIM refused access.</p>
+</div>
+</div>
+<div class="figs2" style="margin-top:12px">
+<figure><img src="figs/salinity_stations_pacific.png" alt="Map of Pacific coast salinity stations by source"><figcaption>Pacific coast stations by source: 5,091 stations in all 9 Pacific HU4s.</figcaption></figure>
+<figure><img src="figs/salinity_override_candidates.png" alt="Twelve panels of rivers whose salt reach exceeds 10 km"><figcaption>Override review: 12 rivers whose salt reach exceeds 10 km. Square = 0.5 ppt reach, circle = 2 ppt reach.</figcaption></figure>
+</div>
+<h3>Manual overrides of the salt limit</h3>
+<div class="scroll"><table>
+<thead><tr><th>River</th><th class="n">Limit (channel-km)</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>Neches River</td><td class="n">35</td><td>Porewater wells with median salinity 2–4 ppt at 30–34 km; WQP at IH-10 has p90 13 ppt</td></tr>
+<tr><td>Calcasieu Ship Channel</td><td class="n">32</td><td>Burton Landing: median 8–10 ppt, p90 18 ppt</td></tr>
+<tr><td>East Bay Bayou</td><td class="n">28</td><td>Drought pulses with p90 about 2 ppt; weakest accepted case</td></tr>
+<tr><td>Buffalo Bayou</td><td class="n">21</td><td>Houston Ship Channel tidal, medians 4–9 ppt</td></tr>
+<tr><td>Bayou Sale</td><td class="n">16</td><td>Houma ICWW reach has p90 ≥ 2 ppt to 15.8 km</td></tr>
+</tbody></table></div>
+<p class="prose">Rejected as overrides: the 0.5 ppt reaches on New, Chocolate, Halls and East Fork Double bayous (hard fresh water). Cedar Bayou and Clear Creek are episodic. The Rigolets reaches 11 km, only just past 10, so it gets no override.</p>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+<div class="prose">
+<h2>Shallow groundwater is brackish well inland on a few Louisiana rivers</h2>
+<p>USGS NWIS well records from WQP (salinity, specific conductance and chloride, 1907–2023) were used. Chloride-only samples were converted as S = 1.80655 × Cl.</p>
+<p>The data: 5,983 wells, 1,139 of them 100 ft deep or less; 3,436 lie within 2 km of a sampled river. Wells are snapped to the lower 50 channel-km of each river.</p>
+<p>This layer gives context only and does not classify rivers. Most shallow records are from before 1990.</p>
+<div class="scroll"><table>
+<thead><tr><th>River</th><th class="n">Shallow wells</th><th class="n">Median ppt</th><th class="n">Brackish to km</th></tr></thead>
+<tbody>
+<tr><td>Bayou Cutler</td><td class="n">7</td><td class="n">2.9</td><td class="n">37</td></tr>
+<tr><td>Four Mile Cutoff</td><td class="n">12</td><td class="n">0.5</td><td class="n">32</td></tr>
+<tr><td>East Bay Bayou</td><td class="n">57</td><td class="n">0.2</td><td class="n">31</td></tr>
+<tr><td>Cedar Bayou</td><td class="n">25</td><td class="n">0.6</td><td class="n">–</td></tr>
+<tr><td>Dickinson Bayou</td><td class="n">4</td><td class="n">0.6</td><td class="n">–</td></tr>
+<tr><td>Neches River</td><td class="n">9</td><td class="n">0.1</td><td class="n">–</td></tr>
+<tr><td>Suwannee River</td><td class="n">6</td><td class="n">0.2</td><td class="n">–</td></tr>
+</tbody></table></div>
+</div>
+<figure><img src="figs/salinity_groundwater_rivers.png" alt="Eight panels of well median salinity against channel distance"><figcaption>Well median salinity against channel-km above the edge, by depth class and era, for 8 rivers.</figcaption></figure>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>Results: an EVI gap in level, but little sign of widening</h2>
+<div class="two">
+<div class="prose">
+<p>Pooled across units, exposed pixels have a median EVI of 0.41 ± 0.04 and controls 0.43 ± 0.02 (n = 4,250 / 5,315). The exposed series is flat from epoch 1990 to 2020 (Δmedian −0.005, p = 0.075). That fits a persistent level difference better than ongoing browning.</p>
+<p>Seed 0 has 18 units with at least 10 pixels on each side. Support is: H1B 83%, H3A 78%, H2A 72%, H3C 72%, H1A 61%, H2B 39%, H3B 33%, H2C 28%, H3D 28%.</p>
+<h3>Regions (Table 3)</h3>
+<p>Neches and Suwannee are the clearest regions, with 100% of the best-supported hypotheses holding. In Big Bend both sides decline together; there, the declining-slope (H2A and H2C) and seasonal (H3B and H3C) hypotheses hold, but the level gap does not.</p>
+</div>
+<figure><img src="figs/fig6_pooled.png" alt="Pooled EVI time series, average year and distribution for exposed and control pixels"><figcaption>Pooled units: epoch series, average year and EVI distribution. Red = downstream (exposed), blue = upstream (control).</figcaption></figure>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>Hypothesis</th><th>Suwannee</th><th>Big Bend</th><th>SE Louisiana</th><th>Neches</th><th class="n">Support</th></tr></thead>
+<tbody id="t3"></tbody></table></div>
+<div class="figs2">
+<figure><img src="figs/fig5_epoch_series.png" alt="Epoch series of median EVI for four regions"><figcaption>Median EVI by epoch in the four regions.</figcaption></figure>
+<figure><img src="figs/fig4_regional_kde.png" alt="Regional EVI density curves"><figcaption>Regional EVI distributions, exposed vs control.</figcaption></figure>
+</div>
+<h3>Drivers and calibration</h3>
+<div class="two">
+<div class="prose">
+<p>Across wells, the EVI gap tracks measured porewater salinity within regions: ρ = −0.61 for the median (p = 0.003) and −0.70 in the growing season. The descriptive AUCs are 0.60 and 0.61.</p>
+<p>None of the 36 basin-level driver tests is significant.</p>
+</div>
+<figure><img src="figs/wells_calibration.png" alt="EVI gap against well salinity"><figcaption>Well calibration: EVI against measured salinity.</figcaption></figure>
+</div>
+<div class="figs2">
+<figure><img src="figs/fig9_well_drivers.png" alt="Well salinity drivers"><figcaption>Well salinity drivers.</figcaption></figure>
+<figure><img src="figs/fig8_env_trends.png" alt="Environmental driver trends by basin"><figcaption>Environmental driver trends by basin.</figcaption></figure>
+</div>
+<div class="caveat">Caveats:
+<ul style="margin:6px 0 0;padding-left:20px">
+<li>The Atlantic and Pacific rivers are in the frame and their salinity has been inventoried, but they are not yet among the tested units.</li>
+<li>326 of 376 sampled rivers have no station near the edge, so the evidence rule excludes them rather than contradicting them.</li>
+<li>Seed 0 and the 3-seed means differ by a few points.</li>
+</ul></div>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+<div class="prose">
+<h2>Next steps</h2>
+<ul>
+<li>Run the Atlantic and Pacific HU4s through extraction using the pooled station evidence.</li>
+<li>Decide whether rivers with no salinity data should be dropped, or kept with only the "not measured fresh" rule.</li>
+<li>Look at the H2 trend endpoint separately for units where the salt reach has moved.</li>
+</ul>
+</div>
+<footer>
+<p>Code and tables: branch <code>claude/basin-scale-scaffold</code>. Pipeline steps 01f–01i, 03, 04 and 09. Tables are in <code>docs/tables/</code>, figures in <code>docs/figures/</code> and the methods in <code>docs/WORKFLOW_SPEC.md</code>.</p>
+</footer>
+</div></section>
+
+<script>
+{
+const H=[["H1A","Median EVI down < up",67,63,70,60],["H1B","EVI distribution down ≠ up",86,84,90,85],["H2A","Slope of EVI down < 0",66,60,68,61],["H2B","Down:up gap widens",41,40,42,30],["H2C","Median EVI down, last < first epoch",24,21,26,27],["H3A","Growing-season median down < up",79,79,80,70],["H3B","Dormant-season median down > up",31,26,35,33],["H3C","GS:DS ratio down < up",62,55,74,63],["H3D","Change in GS:DS down < up",17,11,26,24]];
+document.getElementById('bars').innerHTML='<div class="row head"><span>Hypothesis</span><span class="track"></span><span class="v">Mean</span><span class="v">No rule</span></div>'+H.map(h=>`<div class="row"><span class="h"><b>${h[0]}</b><span>${h[1]}</span></span><span class="track"><span class="ln" style="left:75%"></span><span class="bar${h[2]>=75?' hi':''}" style="width:${h[2]}%"></span><span class="rng" style="left:${h[3]}%;width:${h[4]-h[3]}%"></span><span class="alt" style="left:calc(${h[5]}% - 1px)"></span></span><span class="v">${h[2]}%</span><span class="v">${h[5]}%</span></div>`).join('');
+const I=[["Atlantic","NOAA CO-OPS",14,14],["Atlantic","USGS continuous (NWIS daily)",422,161],["Gulf","CRMS (Louisiana CPRA)",580,430],["Gulf","NOAA CO-OPS",8,8],["Gulf","TWDB datasondes (Texas)",126,125],["Gulf","USGS continuous (NWIS daily)",175,92],["Gulf","WQP (USGS + EPA WQX)",2836,1567],["Pacific","CDEC (California DWR)",164,36],["Pacific","CEDEN (California Water Boards)",1156,335],["Pacific","IOOS ERDDAP",120,120],["Pacific","USGS continuous (NWIS daily)",33,2],["Pacific","WQP (USGS + EPA WQX)",3618,1858]];
+document.getElementById('inv').innerHTML=I.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2].toLocaleString()}</td><td class="n">${r[3].toLocaleString()}</td></tr>`).join('');
+const T=[["H1A: median EVI down < up",1,0,1,1,"75*"],["H1B: distribution down ≠ up",1,0,0,1,"50"],["H2A: slope EVI down < 0",1,1,0,1,"75*"],["H2C: down, last < first epoch",0,1,0,0,"25"],["H2B: down:up gap widens",0,0,0,1,"25"],["H3A: GS median down < up",1,0,1,1,"75*"],["H3B: DS median down > up",0,1,1,0,"50"],["H3C: GS:DS down < up",0,1,1,0,"50"],["H3D: change in GS:DS down < up",1,0,0,1,"50"],["All correct (%)","56","44","44","67","53"],["Best supported (%)","100","33","67","100","75"]];
+const c=v=>v===1?'Yes':v===0?'<span style="color:var(--mute)">No</span>':v;
+document.getElementById('t3').innerHTML=T.map(r=>`<tr><td>${r[0]}</td><td>${c(r[1])}</td><td>${c(r[2])}</td><td>${c(r[3])}</td><td>${c(r[4])}</td><td class="n">${r[5]}%</td></tr>`).join('');
+}
+</script>
