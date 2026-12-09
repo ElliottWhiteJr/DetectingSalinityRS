@@ -56,13 +56,13 @@ par(mar = c(4.3, 4.6, 2.3, 4.2))
 t0 <- as.Date("2016-09-02"); w <- att$well[att$region == "Florida/Suwannee River"]
 k <- which(wd$date >= t0 - 45 & wd$date <= t0 + 75); dd <- as.numeric(wd$date[k] - t0)
 plot(NA, xlim = range(dd), ylim = c(0, 20), xlab = "Days from Hurricane Hermine landfall (2016-09-02)",
-     ylab = "Porewater salinity (ppt)", main = "C) Storm surge, Suwannee wells", adj = 0, font.main = 1)
+     ylab = "Porewater salinity at ~1 m (ppt)", main = "C) Storm surge, Suwannee wells", adj = 0, font.main = 1)
 abline(v = 0, lty = 2)
 for (x in w) { v <- wd[[paste0(x, "|sal_ppt")]][k]; if (any(is.finite(v))) lines(dd, v, col = adjustcolor("#b2182b", 0.7), lwd = 1.5) }
 par(new = TRUE)
 wl <- sapply(w, function(x) wd[[paste0(x, "|wl_cm")]][k]); wlm <- apply(wl, 1, median, na.rm = TRUE)
 plot(dd, wlm, type = "l", col = "#4393c3", lwd = 2, axes = FALSE, xlab = "", ylab = "", ylim = c(-100, 250))
-axis(4, col.axis = "#4393c3", cex.axis = 0.8); mtext("Median water level (cm)", side = 4, line = 2.6, las = 0, cex = 0.7, col = "#4393c3")
+axis(4, col.axis = "#4393c3", cex.axis = 0.8); mtext("Median water level above soil surface (cm)", side = 4, line = 2.6, las = 0, cex = 0.7, col = "#4393c3")
 legend("topleft", bty = "n", cex = 0.75, lwd = c(1.5, 2), col = c("#b2182b", "#4393c3"),
        legend = c("Salinity, each well", "Water level, median"))
 
