@@ -11,7 +11,8 @@
 #              river's upper quartile of along-channel distance to the coast
 #              and >= --ctrl-min-km km upstream
 #   exposed  = swamp <= --exposed-max-km km upstream of the coast
-#              (--exposed-persistent 1: only swamp still PFO in 2021, as for controls)
+#              --exposed-cover persistent (default): only swamp still PFO in 2021, as for controls;
+#              converted: only PFO -> scrub-shrub / marsh / water by 2021; all: either
 #   pixels farther than --max-snap-m from any flowline are dropped (not
 #   floodplain swamp)
 # --control-by elevation:
@@ -61,13 +62,13 @@ suppressPackageStartupMessages({
 parse_args <- function(argv) {
   opt <- list(run = NULL, out = NULL, control_by = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
               exposed_max_elev = 1.5, ctrl_min_km = 25, exposed_max_km = 10,
-              max_snap_m = 1500, ctrl_min_salt_km = 5, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", drop_inland = 1, evidence = "data/salinity/river_evidence.csv", require_evidence = "substantiated", exposed_persistent = 0, qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
+              max_snap_m = 1500, ctrl_min_salt_km = 5, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", drop_inland = 1, evidence = "data/salinity/river_evidence.csv", require_evidence = "substantiated", exposed_cover = "persistent", qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
   i <- 1
   while (i <= length(argv)) {
     key <- gsub("-", "_", sub("^--", "", argv[i]))
     if (!key %in% names(opt)) stop("unknown option ", argv[i])
     val <- argv[i + 1]
-    opt[[key]] <- if (key %in% c("run", "out", "control_by", "zone_loss", "overrides", "evidence", "require_evidence")) val else as.numeric(val)
+    opt[[key]] <- if (key %in% c("run", "out", "control_by", "zone_loss", "overrides", "evidence", "require_evidence", "exposed_cover")) val else as.numeric(val)
     i <- i + 2
   }
   if (is.null(opt$run)) stop("--run is required")
@@ -243,9 +244,11 @@ px <- px %>%
          exposed = switch(opt$control_by, zone = near_loss & ev_ok,
                           channel = dmet <= opt$exposed_max_km & ev_ok,
                           elev_m <= opt$exposed_max_elev),
-         exposed = exposed & (opt$exposed_persistent == 0 | ccap_label == 0),
+         exposed = exposed & switch(opt$exposed_cover, persistent = ccap_label == 0,
+                                    converted = ccap_label %in% 1:3, all = TRUE,
+                                    stop("--exposed-cover must be persistent, converted or all")),
          group = case_when(is_ctrl ~ "control", exposed ~ "exposed", TRUE ~ "intermediate"))
-if (opt$exposed_persistent) say("exposed pixels limited to persistent swamp forest (C-CAP PFO 1996 and 2021)")
+say("exposed land cover: %s (persistent = C-CAP PFO 1996 and 2021; converted = PFO 1996 -> scrub-shrub, marsh or water 2021; all = either)", opt$exposed_cover)
 
 # control pixels of a unit (basin1 units or "H6:" pools)
 ctrl_rows <- function(d, u) {

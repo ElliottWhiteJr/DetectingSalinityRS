@@ -41,6 +41,8 @@ grid () {
   run_cfg channel_10km --control-by channel
   run_cfg channel_10km_ev_notfresh --control-by channel --require-evidence not_fresh
   run_cfg channel_10km_ev_none --control-by channel --require-evidence none
+  run_cfg channel_10km_allcover --control-by channel --exposed-cover all
+  run_cfg channel_10km_converted --control-by channel --exposed-cover converted --qc-strict 0
   for t in all natural anthropogenic; do
     for b in 1 5 10; do run_cfg zone_${t}_${b}km --control-by zone --zone-loss $t --zone-buffer-m ${b}000; done
   done
