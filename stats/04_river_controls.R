@@ -44,6 +44,7 @@
 #       [--ctrl-min-km 25] [--exposed-max-km 10] [--max-snap-m 1500]
 #       [--ctrl-min-elev 2] [--exposed-max-elev 1.5]
 #       [--zone-buffer-m 1000] [--ctrl-min-loss-m 2000]   (zone mode)
+#       [--zone-loss all|natural|anthropogenic]           (zone mode)
 #       [--min-n 30] [--n-test 200] [--alpha 0.05] [--seed 1]
 #
 # Packages: dplyr, tidyr, mgcv, ggplot2 (arrow optional).
@@ -59,13 +60,13 @@ suppressPackageStartupMessages({
 parse_args <- function(argv) {
   opt <- list(run = NULL, out = NULL, control_by = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
               exposed_max_elev = 1.5, ctrl_min_km = 25, exposed_max_km = 10,
-              max_snap_m = 1500, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
+              max_snap_m = 1500, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
   i <- 1
   while (i <= length(argv)) {
     key <- gsub("-", "_", sub("^--", "", argv[i]))
     if (!key %in% names(opt)) stop("unknown option ", argv[i])
     val <- argv[i + 1]
-    opt[[key]] <- if (key %in% c("run", "out", "control_by")) val else as.numeric(val)
+    opt[[key]] <- if (key %in% c("run", "out", "control_by", "zone_loss")) val else as.numeric(val)
     i <- i + 2
   }
   if (is.null(opt$run)) stop("--run is required")
@@ -119,10 +120,15 @@ chan <- opt$control_by %in% c("channel", "zone")
 if (chan && !has_nhd) stop("--control-by ", opt$control_by, " needs 03_extract.py --nhd")
 if (opt$control_by == "zone") {
   if (!"dist_loss_m" %in% names(raw)) stop("--control-by zone needs pipeline/03b_tag_exposed_zone.py")
-  raw <- raw %>% mutate(near_loss = is.finite(dist_loss_m) & dist_loss_m <= opt$zone_buffer_m,
-                        far_loss = !is.finite(dist_loss_m) | dist_loss_m > opt$ctrl_min_loss_m)
-  say("zone mode: exposed = within %g m of coastal loss; controls > %g m from it",
-      opt$zone_buffer_m, opt$ctrl_min_loss_m)
+  # exposed: near loss of the chosen type; controls: far from loss of any type, and
+  # never closer than the exposed buffer
+  zcol <- if (opt$zone_loss == "all") "dist_loss_m" else paste0("dist_loss_", opt$zone_loss, "_m")
+  if (!zcol %in% names(raw)) stop("samples lack ", zcol, "; rerun 01e and 03b")
+  ctrl_gap <- max(opt$ctrl_min_loss_m, opt$zone_buffer_m)
+  raw <- raw %>% mutate(near_loss = is.finite(.data[[zcol]]) & .data[[zcol]] <= opt$zone_buffer_m,
+                        far_loss = !is.finite(dist_loss_m) | dist_loss_m > ctrl_gap)
+  say("zone mode: exposed = within %g m of coastal %s loss; controls > %g m from any loss",
+      opt$zone_buffer_m, opt$zone_loss, ctrl_gap)
 }
 if (chan) {
   n0 <- nrow(raw)

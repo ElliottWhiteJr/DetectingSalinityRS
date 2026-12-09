@@ -14,13 +14,15 @@ every sample pixel its exact distance to the nearest loss patch, and step 04
 (--control-by zone) uses that distance to class pixels as exposed or control.
 
 Outputs (in --out):
-  loss_patches.gpkg   one polygon per loss patch piece (clipped to its tile):
-                      tile_id, n_px, label (majority change label), coast_km
+  loss_patches.gpkg   one polygon per loss patch piece (clipped to its tile), split by
+                      loss type: tile_id, n_px, loss_type (natural / anthropogenic:
+                      2021 class developed 2-5, cultivated 6 or pasture/hay 7),
+                      label (majority change label), class2021 (majority), coast_km
   zone/<tile>.tif     uint16 distance band to the nearest kept loss patch (m):
                       0 = loss pixel, else the smallest of --bands that covers
                       the pixel, 65535 = farther than the largest band
-  zone_tiles.csv      per tile: PFO 1996 pixels, loss pixels by label, kept
-                      loss pixels, persistent PFO pixels within each band
+  zone_tiles.csv      per tile: PFO 1996 pixels, lost pixels by 2021 class group,
+                      kept loss pixels by type, persistent PFO pixels within each band
   zone.vrt            mosaic of zone/*.tif (if gdalbuildvrt is installed)
 
 Example:
@@ -49,6 +51,22 @@ NODIST = 65535
 _W = {}  # per-worker state
 
 
+def split_lines(geoms, n=64):
+    """Split lines into pieces of <= n vertices: nearest-line queries on a few very long
+    coastline features are slow, and pieces keep the STRtree boxes small."""
+    from shapely import LineString, get_coordinates, get_parts
+
+    out = []
+    for g in geoms:
+        for part in get_parts(g):
+            xy = get_coordinates(part)
+            for k in range(0, len(xy) - 1, n - 1):
+                seg = xy[k:k + n]
+                if len(seg) >= 2:
+                    out.append(LineString(seg))
+    return np.array(out, dtype=object)
+
+
 def _init(a):
     import geopandas as gpd
     from shapely import STRtree
@@ -56,20 +74,68 @@ def _init(a):
     _W["a"] = a
     _W["c0"] = GridReader(a.ccap)
     _W["c1"] = GridReader(a.ccap_later)
-    coast = gpd.read_file(a.coastline).to_crs(CRS).geometry.values
+    coast = split_lines(gpd.read_file(a.coastline).to_crs(CRS).geometry.values)
     _W["coast"] = coast
     _W["tree"] = STRtree(coast)
+    _W["cache"] = {}
 
 
-def read_block(rd, tile, pad):
+# 2021 class groups for 1996 PFO that changed (C-CAP class codes)
+ANTHRO = (2, 3, 4, 5, 6, 7)  # developed (high/medium/low/open space), cultivated, pasture/hay
+GROUPS = {  # reporting groups
+    "developed": (2, 3, 4, 5), "agriculture": (6, 7),  # anthropogenic
+    "wetland": (14, 15, 16, 17, 18), "water_shore": (19, 21, 22, 23),
+    "upland_natural": (8, 9, 10, 11, 12, 20),  # natural
+}
+LOSS_TYPE = {1: "natural", 2: "anthropogenic"}
+
+
+def _read(key, tile):
+    """C-CAP tile read with a small per-worker cache (neighbouring tiles share blocks)."""
+    c = _W["cache"]
+    k = (key, tile.row, tile.col)
+    if k not in c:
+        if len(c) > 400:
+            c.pop(next(iter(c)))
+        c[k] = _W[key].read(tile)
+    return c[k]
+
+
+def read_block(key, tile, pad):
     """(TILE_PX*(2*pad+1))^2 block centred on tile, assembled from grid tiles."""
     n = 2 * pad + 1
     out = np.zeros((n * TILE_PX, n * TILE_PX), np.uint8)
     for i, dr in enumerate(range(pad, -pad - 1, -1)):  # north (higher row) first
         for j, dc in enumerate(range(-pad, pad + 1)):
             out[i * TILE_PX:(i + 1) * TILE_PX, j * TILE_PX:(j + 1) * TILE_PX] = \
-                rd.read(Tile(tile.row + dr, tile.col + dc))
+                _read(key, Tile(tile.row + dr, tile.col + dc))
     return out
+
+
+def edt(mask, r):
+    """Euclidean distance (pixels) to the nearest True pixel, exact up to r (else > r).
+
+    Two passes: distance along each column, then the minimum over horizontal offsets
+    within r. Pure numpy (scipy is not available here).
+    """
+    h, w = mask.shape
+    big = r + 1
+    g = np.full((h, w), big, np.float32)
+    run = np.full(w, big, np.float32)
+    for y in range(h):  # downward
+        run = np.where(mask[y], 0, np.minimum(run + 1, big))
+        g[y] = run
+    run = np.full(w, big, np.float32)
+    for y in range(h - 1, -1, -1):  # upward
+        run = np.where(mask[y], 0, np.minimum(run + 1, big))
+        g[y] = np.minimum(g[y], run)
+    g2 = g * g
+    d2 = g2.copy()
+    for dx in range(1, r + 1):
+        k = dx * dx
+        d2[:, dx:] = np.minimum(d2[:, dx:], g2[:, :-dx] + k)
+        d2[:, :-dx] = np.minimum(d2[:, :-dx], g2[:, dx:] + k)
+    return np.sqrt(d2)
 
 
 def _polygonal(gm):
@@ -91,31 +157,35 @@ def do_tile(tid):
 
     a = _W["a"]
     t = Tile.from_id(tid)
-    pad = 1
+    pad = a.pad
     x0, _, _, y1 = t.bounds
     tr = Affine(RES, 0, x0 - pad * TILE_M, 0, -RES, y1 + pad * TILE_M)  # block transform
-    b0 = read_block(_W["c0"], t, pad)
-    b1 = read_block(_W["c1"], t, pad)
+    b0 = read_block("c0", t, pad)
+    b1 = read_block("c1", t, pad)
     lab = change_label(b0, b1)
     loss = np.isin(lab, a.loss_labels)
     if a.min_patch_px > 1 and loss.any():
-        # sieve merges small patches into their neighbour; restrict to 1996 PFO so
-        # holes of non-PFO land inside a loss patch are not filled
+        # patch size from all loss types together; sieve merges small patches into their
+        # neighbour, so restrict back to loss pixels (holes inside patches are not filled)
         sv = features.sieve(loss.astype(np.uint8), size=a.min_patch_px, connectivity=8)
         loss = (sv == 1) & loss
+    # loss type: 1 natural, 2 anthropogenic (by the 2021 class)
+    ltype = np.where(loss, np.where(np.isin(b1, ANTHRO), 2, 1), 0).astype(np.uint8)
     cs = slice(pad * TILE_PX, (pad + 1) * TILE_PX)  # central tile
-    row = dict(tile_id=tid, pfo96_px=int((b0[cs, cs] == PFO).sum()))
-    for k in range(5):
-        row[f"lab{k}_px"] = int((lab[cs, cs] == k).sum())
-    row["loss_kept_px"] = int(loss[cs, cs].sum())
+    c0c, c1c, lc, tc = b0[cs, cs], b1[cs, cs], lab[cs, cs], ltype[cs, cs]
+    row = dict(tile_id=tid, pfo96_px=int((c0c == PFO).sum()), persist_px=int((lc == 0).sum()))
+    lost = (c0c == PFO) & (lc != 0) & (lc != NODATA_LABEL)
+    for gname, cls in GROUPS.items():
+        row[f"lost_{gname}_px"] = int((lost & np.isin(c1c, cls)).sum())
+    row["kept_natural_px"] = int((tc == 1).sum())
+    row["kept_anthropogenic_px"] = int((tc == 2).sum())
 
-    polys = []
+    polys, types = [], []
     if loss.any():
-        lab_m = np.where(loss, lab, 0).astype(np.uint8)
-        for geom, _ in features.shapes(loss.astype(np.uint8), mask=loss, connectivity=8,
-                                       transform=tr):
+        for geom, v in features.shapes(ltype, mask=loss, connectivity=8, transform=tr):
             polys.append(shape(geom))
-    g = gpd.GeoDataFrame(geometry=polys, crs=CRS)
+            types.append(int(v))
+    g = gpd.GeoDataFrame({"ltype": types}, geometry=polys, crs=CRS)
     if len(g):
         _, dist = _W["tree"].query_nearest(g.geometry.values, return_distance=True,
                                            all_matches=False)
@@ -124,16 +194,32 @@ def do_tile(tid):
     else:
         near = g
 
-    # distance bands on the central tile (from patches anywhere in the block)
+    # distance bands on the central tile (from coastal patches anywhere in the block):
+    # 30 m distance transform for bands <= --fine-max-m, 150 m above (error < ~110 m)
     zone = np.full((TILE_PX, TILE_PX), NODIST, np.uint16)
     ttr = Affine(RES, 0, x0, 0, -RES, y1)
     if len(near):
-        geoms = near.geometry.simplify(RES / 2).values
-        for bnd in sorted(a.bands, reverse=True):
-            sh = [(gm.buffer(bnd, quad_segs=4), bnd) for gm in geoms]
-            features.rasterize(sh, out=zone, transform=ttr, merge_alg=features.MergeAlg.replace)
-        features.rasterize([(gm, 0) for gm in near.geometry.values], out=zone, transform=ttr)
-    persist = (b0[cs, cs] == PFO) & (lab[cs, cs] == 0)
+        nm = features.rasterize([(gm, 1) for gm in near.geometry.values], out_shape=ltype.shape,
+                                transform=tr, dtype="uint8").astype(bool) & loss
+        fine = [b for b in a.bands if b <= a.fine_max_m]
+        coarse = [b for b in a.bands if b > a.fine_max_m]
+        if fine:
+            r = int(np.ceil(max(fine) / RES)) + 1
+            lo, hi = pad * TILE_PX - r, (pad + 1) * TILE_PX + r
+            d = edt(nm[lo:hi, lo:hi], r)[r:-r, r:-r] * RES
+            for bnd in sorted(fine, reverse=True):
+                zone[d <= bnd] = bnd
+        if coarse:
+            f = 5
+            n = nm.shape[0] // f
+            cm = nm.reshape(n, f, n, f).any(axis=(1, 3))
+            dc = edt(cm, int(np.ceil(max(coarse) / (RES * f))) + 1) * RES * f
+            dc = np.repeat(np.repeat(dc, f, 0), f, 1)[cs, cs]
+            free = zone == NODIST
+            for bnd in sorted(coarse, reverse=True):
+                zone[free & (dc <= bnd)] = bnd
+        zone[nm[cs, cs]] = 0
+    persist = (c0c == PFO) & (lc == 0)
     for bnd in a.bands:
         row[f"pfo_in_{bnd}m"] = int((persist & (zone <= bnd)).sum())
     row["n_patches_near"] = int(len(near))
@@ -154,20 +240,23 @@ def do_tile(tid):
             c["geometry"] = [_polygonal(gm) for gm in c.geometry.intersection(tb).values]
             c = c[~c.geometry.is_empty]
             if len(c):
-                # majority change label and pixel count of each piece
+                # pixel count, majority change label and majority 2021 class of each piece
                 pid = features.rasterize([(gm, i + 1) for i, gm in enumerate(c.geometry.values)],
                                          out_shape=(TILE_PX, TILE_PX), transform=ttr,
                                          dtype="int32")
-                lc = lab_m[cs, cs]
-                n_px, maj = [], []
+                n_px, maj, cls = [], [], []
                 for i in range(len(c)):
-                    v = lc[pid == i + 1]
-                    v = v[(v > 0) & (v != NODATA_LABEL)]
-                    n_px.append(len(v))
+                    m = (pid == i + 1) & (tc > 0)
+                    v = lc[m]
+                    n_px.append(int(m.sum()))
                     maj.append(int(np.bincount(v).argmax()) if len(v) else 0)
-                c["n_px"], c["label"], c["tile_id"] = n_px, maj, tid
+                    w = c1c[m]
+                    cls.append(int(np.bincount(w).argmax()) if len(w) else 0)
+                c["n_px"], c["label"], c["class2021"], c["tile_id"] = n_px, maj, cls, tid
+                c["loss_type"] = c.ltype.map(LOSS_TYPE)
                 c = c[c.n_px > 0]
-                out = c[["tile_id", "n_px", "label", "coast_km", "geometry"]]
+                out = c[["tile_id", "n_px", "loss_type", "label", "class2021", "coast_km",
+                         "geometry"]]
     return row, out
 
 
@@ -187,8 +276,10 @@ def main():
                          "zone raster (all patches are still written, with coast_km)")
     ap.add_argument("--buffer-m", type=float, default=1000.0,
                     help="exposed-zone buffer, reported in the summary (default 1000 m)")
-    ap.add_argument("--bands", default="250,500,1000,2000,5000",
-                    help="distance bands (m) written to the zone rasters; max must be < tile size")
+    ap.add_argument("--bands", default="250,500,1000,2000,5000,10000",
+                    help="distance bands (m) written to the zone rasters")
+    ap.add_argument("--fine-max-m", type=int, default=1000,
+                    help="bands up to this use a 30 m distance transform, larger ones 150 m")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--limit", type=int, help="first N tiles only (testing)")
     ap.add_argument("--no-rasters", dest="write_rasters", action="store_false")
@@ -197,19 +288,19 @@ def main():
     a.bands = sorted(int(v) for v in a.bands.split(","))
     if int(a.buffer_m) not in a.bands:
         a.bands = sorted(set(a.bands) | {int(a.buffer_m)})
-    if max(a.bands) >= TILE_M:
-        sys.exit("largest band must be smaller than one tile (7680 m)")
+    a.pad = int(np.ceil(max(a.bands) / TILE_M))  # neighbour tiles read on each side
     out = Path(a.out)
     (out / "zone").mkdir(parents=True, exist_ok=True)
 
     ids = list(dict.fromkeys(i for f in a.tiles for i in pd.read_csv(f).tile_id))
+    ids.sort(key=lambda v: (Tile.from_id(v).row, Tile.from_id(v).col))  # neighbours together
     if a.limit:
         ids = ids[:a.limit]
     print(f"{len(ids)} tiles; loss labels {a.loss_labels}, min patch {a.min_patch_px} px, "
           f"coast <= {a.max_coast_km} km, bands {a.bands} m", flush=True)
     rows, parts, t0 = [], [], time.time()
     with Pool(a.workers, initializer=_init, initargs=(a,)) as pool:
-        for k, (r, p) in enumerate(pool.imap_unordered(do_tile, ids, chunksize=4), 1):
+        for k, (r, p) in enumerate(pool.imap_unordered(do_tile, ids, chunksize=32), 1):
             rows.append(r)
             if p is not None:
                 parts.append(p)
@@ -232,16 +323,19 @@ def main():
         subprocess.run(["gdalbuildvrt", str(out / "zone.vrt")] + sorted(
             str(p) for p in (out / "zone").glob("*.tif")), check=False)
 
-    lost = df[[f"lab{k}_px" for k in range(1, 5)]].sum()
+    km2 = lambda v: v * 900 / 1e6  # noqa: E731
     pfo = df.pfo96_px.sum()
-    print(f"1996 PFO {pfo * 900 / 1e6:,.0f} km2; lost by 2021: " + ", ".join(
-        f"{n} {v * 900 / 1e6:,.0f} km2" for n, v in
-        zip(["scrub-shrub", "marsh", "water/shore", "other"], lost)))
-    print(f"kept loss (patches >= {a.min_patch_px} px, labels {a.loss_labels}): "
-          f"{df.loss_kept_px.sum() * 900 / 1e6:,.0f} km2")
-    per = df.lab0_px.sum()
+    print(f"1996 PFO {km2(pfo):,.0f} km2; changed class by 2021:")
+    nat = ["wetland", "water_shore", "upland_natural"]
+    for gname in nat + ["developed", "agriculture"]:
+        kind = "natural" if gname in nat else "anthropogenic"
+        print(f"  {gname:<15} ({kind:<13}) {km2(df[f'lost_{gname}_px'].sum()):8,.0f} km2")
+    print(f"kept loss (patches >= {a.min_patch_px} px): natural "
+          f"{km2(df.kept_natural_px.sum()):,.0f} km2, anthropogenic "
+          f"{km2(df.kept_anthropogenic_px.sum()):,.0f} km2")
+    per = df.persist_px.sum()
     for bnd in a.bands:
-        print(f"  persistent PFO within {bnd:>5} m of coastal loss: "
+        print(f"  persistent PFO within {bnd:>6} m of coastal loss: "
               f"{df[f'pfo_in_{bnd}m'].sum() / per:6.1%}")
 
 
