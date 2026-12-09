@@ -1,37 +1,57 @@
-# Analytical workflow spec (draft)
+# Analytical workflow spec
 
-Status: **draft for review**, 9 Dec 2026. This spec fixes the analysis before it is scaled from
-the 125 Louisiana–Florida tiles to the whole Gulf and Atlantic coast. Items marked
-**DECISION** are open. Each one has a proposed default, which you can change. Once the decisions
-are made, move the numbers into `config/workflow.yaml` (§8) and tag the commit as `workflow-v1`.
+Status: **v1 candidate**, 9 Dec 2026. You accepted the defaults for the five decisions (§11),
+and they are the working settings. This spec fixes the analysis before it is scaled from the
+125-tile pilot (Louisiana–Florida, plus Texas) to the whole Gulf and Atlantic coast. Once the
+remaining code in §10 exists, the numbers move into `config/workflow.yaml` (§8) and the commit is
+tagged `workflow-v1`.
 
-The 125-tile set (70 well-anchored + 55 Louisiana/Texas rivers chosen without wells) is the
-**pilot**. The frozen workflow is run end to end on the pilot before any new tiles are processed.
+The 125-tile set (70 well-anchored tiles plus 55 Louisiana/Texas tiles on rivers chosen without
+wells) is the **pilot**. The frozen workflow runs end to end on the pilot before any new tiles are
+processed. §12 gives the scaling plan and what the pilot taught.
+
+---
+
+## 0. Pilot status (9 Dec 2026, after the salt-water-edge fix and the 5 km control rule)
+
+| Item | Result |
+|---|---|
+| Tiles / sampled PFO pixels | 125 / 61,888 (53,886 after the 1500 m snap and label filters) |
+| Units with exposed and control pixels | 22 (21 with ≥ 10 of each) |
+| Regions in Table 3 | 4 of 4 (Suwannee, Big Bend, SE Louisiana, Neches); before the fix, 2 |
+| Unit support, distance rule (3 seeds) | H1B 86%, H3A 71%, H2A 61%, H1A 53% |
+| Unit support, loss zone 5–10 km | H1B 87–94%, H3A 77–87%, H1A 77–83%, but on only 10–12 units |
+| Basin drivers | 0 of 36 tests with p < 0.05 (4 before the fix, so those were artefacts) |
+| Well calibration (26 wells) | within-region ρ −0.50 (p50, p = 0.018), −0.65 (gs, p = 0.001) |
+| Swamp-loss AUC, HU4 held out | 0.61 (setting), 0.62 (+ phenology) |
+| QC gates | all pass; 229 rivers on the review list; about 920 near-edge control candidates removed |
+
+Outputs: `runs/v1/stats`, `runs/v1/sensitivity/summary.md`, the results page
+(`docs/results_page/index.html`), and the QC map `docs/figures/qc04_review_map.png`.
 
 ---
 
 ## 1. Question and primary endpoint
 
-**Question.** Across Gulf and Atlantic coastal rivers, is forested wetland near the coast
-declining in vegetation greenness (EVI) relative to the same river's upstream forested
-wetland, consistent with saltwater intrusion?
+**Question.** Across Gulf and Atlantic coastal rivers, is forested wetland near the salt-water
+edge declining in greenness (EVI) relative to the same river's upstream forested wetland, as
+saltwater intrusion would predict?
 
-**Primary endpoint.** The exposed-minus-control difference in the per-pixel trend of median EVI
-(`slope` of `p50` across the four decadal epochs, 1986–2025). Within each river, controls are the
-reference, so
+**Primary endpoint (Decision 1, accepted).** The exposed-minus-control difference in the
+per-pixel trend of median EVI (`slope` of `p50` across the four decadal epochs, 1986–2025).
+Within each river the controls are the reference:
 
-  Δ_river = trend(exposed) − trend(control),
+  Δ_river = trend(exposed) − trend(control).
 
-and the coast-wide estimate is the model's fixed effect for exposure on trend (§4).
-H: Δ < 0.
+The coast-wide estimate is the model's fixed effect for exposure on trend (§4). The hypothesis is
+Δ < 0.
 
-**DECISION 1: primary endpoint.** The proposed default is above. Alternatives:
-(a) the last-epoch level difference in `p50` (H1A), which is not a change and is more open to
-confounding by site type; (b) the growing-season / dormant-season ratio `gs_ds` (H3C), the
-metric with the strongest well calibration (within-region ρ −0.46), though less direct than EVI
-level.
+Pilot note: in the per-unit tests, falling exposed EVI (H2A) holds in 56–74% of units across all
+settings. It is less consistent than the level and season contrasts (H1B, H3A). The trend is still
+the endpoint that directly asks "is it getting worse", and the mixed model (§4) pools trends across
+rivers instead of thresholding each one at p < 0.05.
 
-**Secondary endpoints.** These are reported and not used for the headline claim:
+**Secondary endpoints.** These are reported but not used for the headline claim:
 
 | Code | Quantity | Expected (exposed vs control) |
 |---|---|---|
@@ -46,37 +66,48 @@ level.
 | — | amplitude `amp` | lower |
 
 Secondary endpoints get Benjamini–Hochberg control across the endpoint family. The count of
-hypotheses that pass in each unit ("All Correct") is dropped. Per-river estimates are shown as a
-forest plot instead.
+hypotheses passed per unit ("All Correct") is dropped. Per-river estimates are shown as a
+forest plot instead. The per-unit table stays as a supplement for comparison with the 2021 paper.
 
 ---
 
 ## 2. Definitions
 
 ### 2.1 Forested wetland pixels
-- Palustrine forested wetland (PFO) in C-CAP 1996, still PFO in C-CAP 2021 (stable class).
-  Pixels that convert away from PFO are analysed separately as transitions, not as exposed swamp.
+- Palustrine forested wetland (PFO, C-CAP class 13) in 1996.
+- Step 04 currently keeps pixels that stayed PFO (change label 0) or became scrub-shrub, marsh or
+  water (labels 1–3). Pixels converted to development or agriculture (label 4) are dropped.
+  Controls must be persistent PFO. **To do:** the spec's stable-PFO-only analysis is §6 item 8.
 - At least `min_obs = 20` clear Landsat observations per epoch.
 
-### 2.2 Distance and river assignment
-- Each pixel snaps to the nearest NHDPlus HR flowline within `max_snap_m`. Its channel distance is
-  the flowline path length to the coastal outlet (`pathlength + outlet_coast_km`).
-- **Inconsistency to fix:** step 03 snaps within 3000 m, while 01c and 04 use 1500 m. Proposed: 1500 m everywhere.
+### 2.2 Salt-water edge and channel distance (implemented)
 
-**Systematic error found 9 Dec 2026: "coast" is the open-ocean shoreline, not the salt-water
-edge.** `data/coastline_gulf_atlantic.gpkg` is the TIGER L4150 coastline, which follows the open
-Gulf/Atlantic shore and leaves out bays, sounds, coastal lakes and estuaries. NHDPlus networks end
-where rivers enter those water bodies, and `channel_km` then adds the straight line from that
-terminus to the open shore (`outlet_coast_km`). Florida's Big Bend rivers end on the open shore
-(outlet 0.6 km), so the rule works there. The Neches ends in Sabine Lake (outlet 28 km) and the
-Barataria swamps drain to Lake Salvador / Barataria Bay (outlet 37.5 km). So wells with 4 ppt
-porewater sit at a "channel distance" of 66–71 km, and no swamp on those rivers can be exposed
-(map: `docs/figures/salt_edge_la_tx.png`).
+**Reference edge.** Distances are measured to the **salt-water edge**, not the open coastline. The
+edge is:
+- the TIGER L4150 coastline, plus
+- C-CAP **1996** estuarine classes 16 (forested), 17 (scrub-shrub), 18 (emergent) and 23 (aquatic
+  bed), in patches of ≥ 10 pixels.
 
-The same geometry is common along the whole study coast. At tile resolution (approximate),
-14% of 1996 swamp lies within 10 km of the open coastline, but 46% lies within 5 km of 1996
-estuarine wetland or aquatic bed (C-CAP 16–18, 23). About 32% of all swamp is more than 10 km
-from the open coastline yet within 5 km of estuarine habitat:
+Why these sources:
+- C-CAP's estuarine classes follow Cowardin (ocean-derived salinity > 0.5 ppt), so the edge is
+  defined by salinity.
+- The 1996 baseline keeps the edge independent of the 1996–2021 outcome.
+- Open water (class 21) is not split by salinity, so it counts only where it touches estuarine
+  classes.
+
+The edge is built once for the whole coast (`pipeline/01f_salt_edge.py`: 10,459 tiles within
+80 km of the coast). It is stored as 60 m masks and 240 m cell centres in `data/salt_edge/`
+(`swirs/salt.py`).
+
+**Why the change (found 9 Dec 2026).** TIGER follows the open Gulf/Atlantic shore and leaves out
+bays, sounds, coastal lakes and estuaries. NHDPlus networks end where rivers enter those water
+bodies, so the old `pathlength + outlet_coast_km` added a straight line from the terminus to the
+open shore:
+- Neches: about 28 km, because the river ends in Sabine Lake.
+- Barataria (Lake Salvador): about 37.5 km.
+
+Wells with 4 ppt porewater then sat at a "channel distance" of 48–71 km, and no swamp on those
+rivers could be exposed. The geometry is common along the whole coast:
 
 | Region | 1996 PFO (km²) | ≤ 10 km of open coastline | ≤ 5 km of estuarine habitat | > 10 km from coastline but ≤ 5 km of estuarine |
 |---|---|---|---|---|
@@ -87,280 +118,343 @@ from the open coastline yet within 5 km of estuarine habitat:
 | Mid-Atlantic | 8,660 | 28% | 79% | 51% |
 | New England | 5,237 | 19% | 47% | 27% |
 
-Left as is, the full-coast run would class the swamp behind barrier islands and around estuaries
-(Albemarle–Pamlico, Chesapeake, Mobile Bay, the Texas bays, the Louisiana deltaic plain) as
-intermediate or control, which is where saltwater intrusion is best documented.
+**Channel distance.** Each pixel snaps to the nearest NHDPlus HR flowline within
+`max_snap_m = 1500` m. Its distance is measured downstream along the network (HydroSeq /
+DnHydroSeq) to the first flowline that touches the edge:
+- On a flowline that touches the edge: the distance from the pixel to the touch point.
+- Otherwise: the distance to the nearest downstream touch.
+- If the network never touches the edge: the path length to the terminus plus the straight line
+  from the terminus to the edge (`outlet_salt_km`).
 
-**Fix (implemented 9 Dec 2026: `pipeline/01f_salt_edge.py`, `swirs/salt.py`, `swirs/nhd.py`; overrides and gates in `stats/04_river_controls.R`):**
-1. **Salt-water edge** replaces the coastline as the reference: open-ocean coastline ∪ C-CAP
-   **1996** estuarine classes (16 forested, 17 scrub-shrub, 18 emergent, 23 aquatic bed). C-CAP's
-   estuarine classes follow Cowardin (ocean-derived salinity > 0.5 ppt), so the edge is defined by
-   salinity, and the 1996 baseline keeps it independent of the 1996–2021 outcome. Open water
-   (class 21) is not split by salinity, so it is used only where it touches estuarine classes.
-2. **Channel distance to the salt-water edge**: along the NHDPlus network from the pixel's flowline
-   downstream to the first flowline that touches the edge (`channel_salt_km`), replacing
-   `pathlength + outlet_coast_km`. Needs the NHDPlus `HydroSeq`/`DnHydroSeq` columns.
-3. Keep `outlet_coast_km` and add `outlet_salt_km` (terminus to edge) as diagnostics.
-4. **QC gates** (§7): any river with `outlet_salt_km` > 2 km is listed for review. Every well with
-   median salinity > 2 ppt must be exposed or intermediate, never control. Any region with wells and
-   no exposed pixels stops the run (step 04 exits with status 3 in channel mode; `qc_04.json`).
-5. **Per-river salt limits** (`config/river_overrides.csv`): where measured salinity reaches beyond
-   the C-CAP estuarine edge, the edge moves `salt_limit_km` upstream on that river. First entry:
-   the Neches (+35 km), where C-CAP maps the lower marsh as palustrine but wells at 30–34 km above
-   the edge read 2–4 ppt. Each row records its evidence.
+Per-HU4 tables are `data/nhdplus/salt_<hu4>.parquet`. Step 03 writes `channel_km` (to the edge),
+`channel_coast_km` (old definition, kept as a diagnostic), `outlet_salt_km`, `channel_ref` and
+`dist_salt_m` (straight-line distance to the edge).
 
-First check of the fix on the wells: the Barataria wells move from 48–71 to 2–11 channel-km
-(exposed or intermediate); the Neches wells from 66–70 to 30–34 km before the override; the
-Florida wells change little (Big Bend 3.5–17.5 → 0–13 km).
+**Per-river salt limits** (`config/river_overrides.csv`). Where measured salinity reaches beyond
+the mapped edge, the edge moves `salt_limit_km` upstream on that river, and each row records its
+evidence. There is one entry so far: the Neches (+35 km). C-CAP maps its lower marsh as
+palustrine, yet wells 30–34 km above the edge read 2–4 ppt.
 
-The loss-zone limit ("within 20 km of the coast") had the same error and is now measured to the
-salt-water edge (`salt_km` on each patch).
+**Effect on the wells:**
+- Barataria: 48–71 → 2–11 channel-km.
+- Neches: 66–70 → 30–34 km, which the override then makes exposed.
+- Big Bend: 3.5–17.5 → 0–13 km.
 
-### 2.3 Exposed and control
-- Default (channel distance): exposed ≤ `exposed_max_km = 10`; control ≥ `ctrl_min_km = 25`
-  and above the river's threshold; anything between is intermediate and excluded.
-- Controls must also be ≥ `ctrl_min_salt_km = 5` km in a straight line from the salt-water edge
-  (all modes, when samples carry `dist_salt_m`). Reason: a pixel snapped to a fresh, leveed main
-  stem gets a large channel distance even when it borders brackish marsh. In the seed-0 QC
-  review, 477 lower-Mississippi controls sat a median 0.26 km from the edge at about 88
-  channel-km (`docs/figures/qc04_review_map.png`). The rule removes about 920 candidates on
-  9 rivers; Southwest Pass is left without controls. Removed candidates are listed in `qc_04.json`.
-- Known failure: on large or dredged rivers salt reaches far upstream. Louisiana and Neches wells
-  sit 48–71 km up and still show salinity, so distance-only controls there can be
-  salt-affected.
+**Snap distance.** Step 03 snaps within 3000 m. Steps 01c and 04 use 1500 m, and step 04 drops
+pixels beyond 1500 m (about 5%). Keep 1500 m as the rule; 3000 m is a sensitivity run (§6).
 
-**DECISION 2: how exposure is defined.** Proposed default: distance-based classes as above,
-**plus a per-river override**. Where there is salinity evidence (USGS specific conductance or
-salinity gauges, CRMS or other wells), the control limit moves upstream of the farthest point with
-porewater or channel salinity > 2 ppt. The overrides live in `config/river_overrides.csv`, one row
-per river with its source. Alternatives: (a) distance only; (b) elevation-based classes
-(`--control-by elev`: exposed ≤ 1.5 m, control ≥ 2 m NAVD88), already implemented in step 04;
-(c) both, with elevation as the sensitivity run.
+### 2.3 Exposed and control (Decision 2, accepted: distance plus overrides)
 
-**Loss-zone definition (implemented 9 Dec 2026, under evaluation).** Exposure from observed swamp
-loss rather than distance:
-- Loss pixels: C-CAP 1996 class 13 (PFO) that are any other class in 2021 (`--loss-labels`
-  can restrict this to scrub-shrub / marsh / water). Patches < 4 pixels (8-connected) are dropped
-  as classification noise. Patches farther than 20 km (straight line) from the coastline are
-  ignored, so inland harvest and development do not create exposed zones.
-- Exposed: swamp within `zone_buffer_m = 1000` m of a coastal loss patch, whatever its channel
+- **Exposed:** channel distance to the salt-water edge ≤ `exposed_max_km = 10`.
+- **Control** must meet all four conditions:
+  - persistent PFO;
+  - channel distance ≥ `ctrl_min_km = 25` and above the unit's upper quartile;
+  - ≥ `ctrl_min_salt_km = 5` km from the edge in a straight line;
+  - beyond any per-river salt limit, because the overrides shift the distance.
+- **Intermediate:** everything else, which is excluded.
+
+Why the 5 km straight-line rule: a pixel snapped to a fresh, leveed main stem gets a large channel
+distance even when it borders brackish marsh. In the seed-0 QC review, 477 lower-Mississippi
+controls sat a median 0.26 km from the edge at about 88 channel-km. The rule removes about 920
+candidates on 9 rivers (Mississippi, Lower Atchafalaya, Weeks Bay, Bayou Cutler and others) and
+lists them in `qc_04.json`. Southwest Pass is left with no controls. A stricter 10 km rule would
+remove 31% of all controls, most of them legitimate Florida controls.
+
+Elevation-based classes (`--control-by elev`: exposed ≤ 1.5 m, control ≥ 2 m NAVD88) remain a
+sensitivity run.
+
+**Loss-zone definition (sensitivity, not primary).** Exposure comes from observed swamp loss:
+- **Loss pixels:** C-CAP 1996 PFO that is another class in 2021, in patches of ≥ 4 pixels
+  (8-connected), within 20 km of the salt-water edge (`salt_km`).
+- **Exposed:** swamp within `zone_buffer_m` (1, 5 or 10 km) of a loss patch, whatever its channel
   distance.
-- Control: the channel rule above (≥ 25 km and above the river's upper quartile), **and** more
-  than `ctrl_min_loss_m = 2000` m from any coastal loss patch.
-- Code: `pipeline/01e_exposed_zone.py` (loss patches and zone rasters, whole coast) →
-  `pipeline/03b_tag_exposed_zone.py` (adds `dist_loss_m` to the samples after step 03) →
-  `stats/04_river_controls.R --control-by zone`.
-- Caveat: the zone is built from the 1996→2021 change, so the exposed class is partly defined by
-  the outcome. Trend tests in the zone ask whether the swamp that *survived* next to loss is
-  declining; they cannot be read as predicting loss. The early-warning AUC must not use this
-  definition.
+- **Control:** the channel rule above, and farther than max(`ctrl_min_loss_m = 2000`, buffer)
+  from any loss.
+- **Loss types for reporting:** anthropogenic = 2021 developed (2–5), cultivated (6) or
+  pasture/hay (7); natural = every other class.
+- **Code:** `pipeline/01e_exposed_zone.py` (whole coast) → `pipeline/03b_tag_exposed_zone.py` →
+  `stats/04_river_controls.R --control-by zone --zone-loss all|natural|anthropogenic`.
 
-**Loss-zone reporting (9 Dec 2026).** All loss types count toward the zone. For reporting, loss
-is split by its 2021 C-CAP class: **anthropogenic** = developed (2–5), cultivated (6),
-pasture/hay (7); **natural** = every other class (scrub-shrub, marsh, water/shore, upland
-forest, grassland, bare). Patches carry `loss_type`; samples carry `dist_loss_natural_m` and
-`dist_loss_anthropogenic_m`; step 04 takes `--zone-loss all|natural|anthropogenic`. Controls are
-always farther than max(2 km, buffer) from loss of any type.
+Why the loss zone stays a sensitivity run:
+1. The exposed class is partly defined by the 1996→2021 outcome. A trend test there asks whether
+   the swamp that *survived* next to loss is declining, so it cannot be used for the
+   early-warning AUC.
+2. The control rule removes units. Controls must lie beyond the buffer from any loss, which
+   leaves 10–16 units, against 22 under the distance rule. Bayou Cutler has no loss-zone
+   controls at 5 km and beyond.
 
-**Required sensitivity runs** (§6): pixel-sample seeds 0 / 1 / 2 × {distance rule; loss zone at
-1 / 5 / 10 km for all, natural and anthropogenic loss} (`docs/run_inputs/sensitivity.sh`,
-summary by `stats/09_sensitivity_summary.py`); also exposed ≤ 5 / 10 / 15 km × control
-≥ 25 / 40 km and the elevation definition.
+The loss zone agrees with the distance rule on direction and gives stronger level and season
+contrasts (§0).
 
 ### 2.4 Unit of analysis
-- **River** (NHDPlus `river_id`, a unique terminal flowline network), nested in **HU4**.
+- **River** (NHDPlus `river_id`, a terminal flowline network), nested in **HU4**.
 - A river is analysable if it has ≥ `min_exposed_px = 300` exposed and ≥ `min_ctrl_px = 300`
-  control pixels in the last epoch (the 01c `--min-river-px` default).
-- Replaces the current "control unit" grouping (shared control pools across HUC8s), which makes
-  the unit count depend on how tiles were picked.
+  control pixels in the last epoch.
+- **Not yet implemented.** Step 04 still pools controls by "control unit": the river, or the HUC6
+  when the river has fewer than `min_n` controls. In the pilot, 26 river units have their own
+  controls and 318 small river networks fall back to a HUC6 pool. A HUC6 pool mixes rivers and
+  makes the unit count depend on tile choice. At scale, the sampling design (§3.4) must supply
+  control tiles per river so the fallback becomes rare, and it is reported when used.
 
 ---
 
 ## 3. Sampling design (tile and river selection)
 
-The current tiles are not a sample: the first 70 sit on well rivers, and the 55 Louisiana/Texas
-tiles are the top rivers by exposed swamp. Before scaling:
+The pilot tiles are not a sample: 70 sit on well rivers, and 55 are the top Louisiana/Texas
+rivers by exposed swamp. The scaled run uses this design:
 
-1. **Frame.** Every river reaching the Gulf or Atlantic coast with ≥ `min_river_km = 40` of
-   channel and ≥ 300 exposed PFO pixels (01c scoring, run on all coastal HU4s; cheap, no Landsat).
+1. **Frame.** Every river that reaches the salt-water edge with ≥ `min_river_km = 40` of
+   channel and ≥ 300 exposed PFO pixels. This comes from 01c scoring on all coastal HU4s with
+   channel distance to the salt-water edge (not the coastline); it is cheap and needs no Landsat.
+   Rivers whose network ends > 25 km from the edge (inland termini) are excluded from the frame
+   and listed.
 2. **Strata.** HU4 × river size (terciles of channel length or mean flow).
-3. **Draw.** Simple random sample of `rivers_per_stratum = 2` rivers per stratum (fewer where the
-   stratum has fewer), with fixed seed. Record the frame and the draw in `runs/<run>/sample/`.
+3. **Draw (Decision 3, accepted).** A simple random sample of `rivers_per_stratum = 2` rivers per
+   stratum (fewer where a stratum has fewer), with a fixed seed. The frame and the draw are
+   recorded in `runs/<run>/sample/`.
 4. **Tiles per river.** Up to `per_river = 2` exposed tiles (01c) and `per_group = 3` upstream
-   control tiles (01b `--no-huc6`).
-5. **Weights.** Each river carries its inclusion probability, so coast-wide estimates can be weighted.
+   control tiles on the *same river* (01b `--no-huc6`). Control tiles must also be ≥ 5 km from
+   the salt-water edge in a straight line, so the 5 km rule does not empty them.
+5. **Weights.** Each river carries its inclusion probability, so coast-wide estimates can be
+   weighted.
 
-**DECISION 3: sample size.** At 2 rivers × 3 size strata in ~25 coastal HU4s, that is about 150
-rivers and 750 tiles. The pilot runs at about 30 minutes of Landsat per tile per task (4 tasks),
-which is roughly 4 days. Option: start with 1 river per stratum (~375 tiles, ~2 days) and add a
-second draw if the precision is too low.
-
-The pilot rivers are kept as a separate, non-random stratum and are left out of the weighted
-estimate. They remain in the per-river results.
+The pilot rivers form a separate, non-random stratum. They are left out of the weighted estimate
+but kept in the per-river results.
 
 ---
 
 ## 4. Statistical model
 
 ### 4.1 Primary model
-Pixel-level linear mixed model, last-epoch pixel set:
+Pixel-level linear mixed model on the last-epoch pixel set:
 
 ```
 slope_p50 ~ exposed + covariates + (1 + exposed | river) + (1 + exposed | hu4)
 ```
 
 - `exposed`: 1 = exposed, 0 = control (intermediate excluded).
-- Fixed effect of `exposed` = coast-wide Δ (primary estimate).
-- Random slopes give per-river and per-HU4 Δ, shown as the forest plot.
-- Spatial autocorrelation: subsample pixels to ≥ 1 km spacing (or use an exponential
-  correlation within river). Check with a variogram of the residuals.
-- Fitted with `lme4`/`glmmTMB`; inference by parametric bootstrap of the fixed effect (999).
+- The fixed effect of `exposed` is the coast-wide Δ (primary estimate).
+- The random slopes give per-river and per-HU4 Δ, shown as a forest plot.
+- Spatial autocorrelation: subsample pixels to ≥ 1 km spacing, or use an exponential correlation
+  within each river. Check with a variogram of the residuals.
+- Fit with `lme4` or `glmmTMB`. Inference is a parametric bootstrap of the fixed effect (999).
 - Survey weights (§3.5) enter as a sensitivity fit, not the primary one.
+- Pixel-sample seeds: fit on seeds 0, 1 and 2 and report the range. The pilot shows that per-unit
+  calls near p = 0.05 change with the draw; the pooled fixed effect should not.
 
-Covariates (pixel level): elevation (NAVD88), C-CAP canopy subclass, distance to channel. These
-are fixed so that exposure is not confounded with landscape position beyond what the river
-pairing already handles.
+Pixel-level covariates: elevation (NAVD88), C-CAP canopy subclass and distance to channel.
 
-### 4.2 Drivers (replaces `07_basin_drivers.R` single-predictor tests)
-Add river-level predictors as interactions with `exposed`:
+### 4.2 Drivers (Decision 4, accepted; replaces the single-predictor tests in `07_basin_drivers.R`)
 
 ```
 slope_p50 ~ exposed * (sea-level trend + discharge trend + drought index + tidal range + navigation channel)
             + (1 + exposed | river) + (1 + exposed | hu4)
 ```
 
-- No minimum unit count. The model's uncertainty shows how few rivers there are.
-- Predictors standardised; at most 5 pre-chosen predictors. Others are exploratory only.
+- Predictors are standardised, and there are at most 5 pre-chosen predictors. Others are
+  exploratory only.
 - Environment inputs come from step 05 (`runs/<run>/env`) for each river's HUC8.
-
-**DECISION 4: driver list.** Proposed above; confirm the five.
+- Pilot note: with 22 units, none of 36 single-predictor tests held up after the distance fix.
+  Driver inference needs the scaled sample.
 
 ### 4.3 Secondary endpoints
-Same model form with each secondary response. For distribution tests (H1B), use a per-river KS
-test combined with Fisher's method. BH control across the family.
+Each secondary response uses the same model form. For the distribution test (H1B), use a
+per-river KS test combined with Fisher's method. Apply BH control across the family.
 
 ---
 
 ## 5. Validation
 
 ### 5.1 Wells (external check)
-The wells are not used to pick units. They test whether the remote-sensing signal follows measured
-porewater salinity.
-- 26 wells in 4 regions (Suwannee, Big Bend, Neches, Louisiana).
-- Response: well-pixel departure from its river's control median (d_p50, d_gs, d_gs_ds, d_amp).
-- Model: `departure ~ log(median salinity) + (1 | region)`, plus within-region Spearman
-  with a within-region permutation test (4999), as in `06c_wells_calibration_figure.R`.
-- Pass criterion (proposed): within-region ρ < 0 with p < 0.05 for the primary endpoint's metric.
-  Current values: p50 ρ −0.50 (p = 0.018), gs −0.65 (p = 0.001).
-- **Note:** the primary endpoint is a *trend*, while the wells give a 2015–18 salinity *level*.
-  The calibration supports the metric, not the trend directly. Say so in the paper.
+- 26 wells in 4 regions: Suwannee and Big Bend (Florida), Barataria (Louisiana) and the Neches
+  (Texas). There are none on the Atlantic coast (§12).
+- Response: the well pixel's departure from its river's control median (d_p50, d_gs, d_gs_ds,
+  d_amp).
+- Models:
+  - `departure ~ log(median salinity) + (1 | region)`;
+  - within-region Spearman with a within-region permutation test (4999), as in
+    `06c_wells_calibration_figure.R`.
+- Pass criterion: within-region ρ < 0 with p < 0.05 for the primary endpoint's metric.
+  - Pilot: p50 ρ −0.50 (p = 0.018) and gs −0.65 (p = 0.001). Both pass.
+  - Unchanged by the salt-edge fix and in all 30 sensitivity runs: −0.50 to −0.61 (p50) and
+    −0.65 to −0.70 (gs).
+- Within each region the wells share one control, so changing the control shifts every well
+  equally. The calibration therefore validates the metric, not the control choice.
+- The wells measure the porewater salinity *level* in 2015–18, while the primary endpoint is a
+  *trend*. The calibration supports the metric, not the trend directly. Say so in the paper.
 
-### 5.2 Held-out HU4s (predictive check)
-- Classifier exposed vs control from phenometrics, cross-validated by leaving out whole HU4s.
-- Current pilot AUC 0.61 (0.62 with phenology).
-
-**DECISION 5: how AUC is reported.** Proposed: descriptive (signal is real but weak per pixel),
-with no pass/fail threshold, since the paper's claim rests on §4.1. Alternative: set a
-threshold (e.g. AUC ≥ 0.65) for claiming pixel-level mapping skill.
+### 5.2 Held-out HU4s (predictive check; Decision 5, accepted: descriptive)
+- Predicts 1996–2021 swamp loss from setting, with and without phenometrics, cross-validated by
+  leaving out whole HU4s.
+- Pilot: AUC 0.61 / 0.62. This is reported descriptively, with no pass/fail threshold.
 
 ---
 
 ## 6. Sensitivity analyses (fixed list)
 
-1. Exposure thresholds: exposed ≤ 5 / 10 / 15 km × control ≥ 25 / 40 km.
-2. Elevation-based classes (step 04 `--control-by elev`).
-3. Pixel snap distance 1500 vs 3000 m.
-4. Epoch scheme: four decades vs 1986–2005 / 2006–2025 halves.
-5. Stable-PFO only vs all 1996 PFO.
-6. Survey-weighted vs unweighted fit.
-7. Leave-one-HU4-out influence on the fixed effect.
+| # | Analysis | Pilot status |
+|---|---|---|
+| 1 | Pixel-sample seeds 0 / 1 / 2 | done (all runs) |
+| 2 | Loss zone at 1 / 5 / 10 km × all / natural / anthropogenic loss | done (`docs/run_inputs/sensitivity.sh`, `ctrl_salt5.sh`; summary `stats/09_sensitivity_summary.py`) |
+| 3 | Exposure thresholds: exposed ≤ 5 / 10 / 15 km × control ≥ 25 / 40 km | to do |
+| 4 | Straight-line control rule 2 / 5 / 10 km | to do (5 vs none done) |
+| 5 | Elevation-based classes (`--control-by elev`) | to do |
+| 6 | Snap distance 1500 vs 3000 m | to do |
+| 7 | Epoch scheme: four decades vs two 20-year halves | to do |
+| 8 | Stable PFO only vs labels 0–3 | to do |
+| 9 | Without the per-river overrides | to do |
+| 10 | Survey-weighted vs unweighted fit | scaled run only |
+| 11 | Leave-one-HU4-out influence on the fixed effect | scaled run only |
 
-Each one is reported as the Δ estimate and its 95% CI, next to the primary estimate.
+Each analysis is reported as the Δ estimate and its 95% CI, next to the primary estimate.
 
 ---
 
 ## 7. QC gates
 
-The pipeline stops, with a message, if any gate fails. Gates are written by each step to
-`runs/<run>/qc/<step>.json`.
+The pipeline stops with a message if any gate fails. Gates are written by each step to
+`runs/<run>/qc/<step>.json`; step 04 currently writes `<stats>/qc_04.json`.
 
-| After step | Gate |
-|---|---|
-| 01c / 01b | every sampled river has ≥ 1 exposed and ≥ 1 control tile |
-| 02 | every listed tile has all epochs; per tile, failed COG reads (403 etc.) < 5% of scenes; ≥ `min_obs` per epoch for ≥ 80% of PFO pixels |
-| 03 | **tile ids processed == union of the tile lists given** (the 9 Dec bug dropped 21 tiles); pixels per tile within 10% of `n_per_tile` |
-| 03 / 04 | rivers with `outlet_salt_km` > 2 km listed; control candidates < 5 km straight-line from the salt edge removed and listed; wells with median salinity > 2 ppt never classed control; no region with wells and zero exposed pixels |
-| 04 | per river, exposed and control counts ≥ the §2.4 minimums; rivers that fail are listed, not silently dropped |
-| 05 | each analysable river's HUC8 has environment rows for every predictor |
-| model | convergence, no singular fit on the primary model; residual variogram range reported |
+| After step | Gate | Status |
+|---|---|---|
+| 01f | every coastal HU4 in the frame has a salt table (`load_flowlines` raises if only some do) | implemented |
+| 01c / 01b | every sampled river has ≥ 1 exposed and ≥ 1 control tile; control tiles ≥ 5 km from the edge | to do |
+| 02 | every listed tile has all epochs; per tile, failed COG reads (403 etc.) < 5% of scenes; ≥ `min_obs` per epoch for ≥ 80% of PFO pixels | to do |
+| 03 | tile ids processed == union of the tile lists given; pixels per tile within 10% of `n_per_tile` | to do |
+| 04 | wells with median > 2 ppt never control; no region with wells and zero exposed pixels (exits 3 in channel mode) | implemented |
+| 04 | rivers with `outlet_salt_km` > 2 km listed; control candidates < 5 km from the edge removed and listed | implemented (review only) |
+| 04 | per river, exposed and control counts ≥ the §2.4 minimums; failing rivers listed, not silently dropped | to do |
+| 05 | each analysable river's HUC8 has environment rows for every predictor | to do |
+| model | convergence and no singular fit on the primary model; residual variogram range reported | to do |
 
 ---
 
 ## 8. Configuration and reproducibility
 
-- All thresholds go in one file, `config/workflow.yaml`, read by every step (the CLI flags
-  stay but default from the config):
+All thresholds go in one file, `config/workflow.yaml`, read by every step. The CLI flags stay,
+but their defaults come from the config:
 
 ```yaml
 version: workflow-v1
-pixels:   {ccap_base: 1996, ccap_end: 2021, stable_pfo: true, min_obs: 20}
-snap:     {max_snap_m: 1500}
-classes:  {by: channel, exposed_max_km: 10, ctrl_min_km: 25,
-           zone: {loss_labels: [1, 2, 3, 4], min_patch_px: 4, max_coast_km: 20,
-                  buffer_m: [1000, 5000, 10000], ctrl_min_loss_m: 2000,
-                  loss_types: [all, natural, anthropogenic],
-                  anthropogenic_classes: [2, 3, 4, 5, 6, 7]},
-seeds:    [0, 1, 2]   # step 03 pixel draw (per tile); steps 04/05 use seed + 1
-           exposed_max_elev: 1.5, ctrl_min_elev: 2.0, overrides: config/river_overrides.csv}
-units:    {min_exposed_px: 300, min_ctrl_px: 300, min_river_km: 40}
-sampling: {rivers_per_stratum: 2, size_strata: 3, per_river: 2, per_group: 3, seed: 1}
-extract:  {n_per_tile: 500, min_spacing_m: 1000}
-epochs:   [1986-1995, 1996-2005, 2006-2015, 2016-2025]
-model:    {primary: slope_p50, bootstrap: 999, fdr: BH}
+pixels:    {ccap_base: 1996, ccap_end: 2021, keep_labels: [0, 1, 2, 3], min_obs: 20}
+salt_edge: {estuarine_classes: [16, 17, 18, 23], min_patch_px: 10, coastline: tiger_l4150,
+            overrides: config/river_overrides.csv}
+snap:      {max_snap_m: 1500}
+classes:   {by: channel, exposed_max_km: 10, ctrl_min_km: 25, ctrl_q: 0.75,
+            ctrl_min_salt_km: 5, exposed_max_elev: 1.5, ctrl_min_elev: 2.0}
+zone:      {min_patch_px: 4, max_salt_km: 20, buffer_m: [1000, 5000, 10000],
+            ctrl_min_loss_m: 2000, loss_types: [all, natural, anthropogenic],
+            anthropogenic_classes: [2, 3, 4, 5, 6, 7]}
+seeds:     [0, 1, 2]   # step 03 pixel draw (per tile); steps 04/05 use seed + 1
+units:     {min_exposed_px: 300, min_ctrl_px: 300, min_river_km: 40, max_outlet_salt_km: 25}
+sampling:  {rivers_per_stratum: 2, size_strata: 3, per_river: 2, per_group: 3, seed: 1}
+extract:   {n_per_tile: 500, min_spacing_m: 1000}
+epochs:    [1986-1995, 1996-2005, 2006-2015, 2016-2025]
+model:     {primary: slope_p50, bootstrap: 999, fdr: BH}
 ```
 
 - The run directory records the config hash, the git commit and the tile lists used.
-- Tile lists in `docs/run_inputs/` are never regenerated for a published run (NHD versions change).
+- Tile lists in `docs/run_inputs/` are never regenerated for a published run, because NHD
+  versions change.
 
 ---
 
 ## 9. Pipeline order (frozen)
 
-1. `01c_coastal_rivers.py` on all coastal HU4s → river frame (§3.1).
-2. Sampling draw (new script `01d_sample_rivers.py`) → sampled rivers.
-3. `01c` (exposed tiles) and `01b` (control tiles) for the sampled rivers.
-4. `02_phenometrics.py` → epochs. QC gate.
-5. `03_extract.py --tiles <all lists>` → pixel table. QC gate.
-6. `04_river_controls.R` → classes and units. QC gate.
-7. `05_environment.py` → river-level drivers.
-8. New `08_mixed_model.R` → primary, drivers, secondary, sensitivity (§4, §6).
-9. `06c_wells_calibration_figure.R` and held-out AUC → validation (§5).
-10. `05_manuscript_summary.R` → tables and figures. The per-unit hypothesis table stays as a
-    supplement for comparison with White & Kaplan (2021).
+| # | Step | Scope | Output |
+|---|---|---|---|
+| 1 | `01f_salt_edge.py` | whole coast (edge masks); per coastal HU4 (salt tables) | `data/salt_edge/`, `data/nhdplus/salt_<hu4>.parquet` |
+| 2 | `01e_exposed_zone.py --salt-edge` | whole coast | loss patches, zone rasters (sensitivity only) |
+| 3 | `01c_coastal_rivers.py` | all coastal HU4s | river frame (§3.1) |
+| 4 | `01d_sample_rivers.py` (new) | frame | sampled rivers and weights |
+| 5 | `01c` / `01b` | sampled rivers | exposed and control tile lists; QC gate |
+| 6 | `02_phenometrics.py` | tiles | epoch phenometrics; QC gate |
+| 7 | `03_extract.py --salt-edge` then `03b_tag_exposed_zone.py`, for seeds 0–2 | tiles | pixel tables; QC gate |
+| 8 | `04_river_controls.R` | pixels | classes, units, `qc_04.json`; QC gate |
+| 9 | `05_environment.py` | river HUC8s | drivers |
+| 10 | `08_mixed_model.R` (new) | pixels | primary, drivers, secondary, sensitivity (§4, §6) |
+| 11 | `06c_wells_calibration_figure.R`, held-out AUC | wells, pixels | validation (§5) |
+| 12 | `05_manuscript_summary.R`, `09_sensitivity_summary.py` | all | tables, figures, results page |
 
 ---
 
 ## 10. What changes from the current code
 
-| Area | Now | Spec |
-|---|---|---|
-| Headline result | count of 9 hypotheses passed per unit | one fixed effect, Δ trend (§4.1) |
-| Unit | control unit (shared pools, HUC8-based) | river nested in HU4 |
-| Unit selection | well rivers + top-ranked LA/TX rivers | stratified random draw (§3) |
-| Drivers | single-predictor tests, needs ≥ 6 units | interactions in the mixed model |
-| Wells | source of units and calibration | external validation only |
-| Snap distance | 3000 m (03) vs 1500 m (01c, 04) | 1500 m everywhere |
-| Thresholds | CLI defaults spread across scripts | `config/workflow.yaml` |
-| QC | manual | gates after each step (§7) |
+| Area | Now (pilot) | Spec | Status |
+|---|---|---|---|
+| Distance reference | salt-water edge + overrides | same | done |
+| Control rule | channel ≥ 25 km + 5 km straight line | same | done |
+| Pixel seeds | per tile, 3 seeds | same | done |
+| Headline result | count of 9 hypotheses passed per unit | one fixed effect, Δ trend (§4.1) | to do (`08_mixed_model.R`) |
+| Unit | control unit (river or HUC6 pool) | river nested in HU4 | to do (step 04) |
+| Unit selection | well rivers + top LA/TX rivers | stratified random draw (§3) | to do (`01d_sample_rivers.py`) |
+| Drivers | single-predictor tests | interactions in the mixed model | to do |
+| Wells | source of units and calibration | external validation only | at scale |
+| Snap distance | 3000 m in 03, 1500 m filter in 04 | 1500 m everywhere | to do |
+| Thresholds | CLI defaults spread across scripts | `config/workflow.yaml` | to do |
+| QC | three gates in 04 | gates after each step (§7) | partly done |
 
-New code needed: `01d_sample_rivers.py`, `08_mixed_model.R`, the config reader and the QC
-gates. Changes needed: 04 must group by `river_id` (03 already writes it) instead of control
-units, and must filter on the C-CAP change label (03 already writes it) to keep stable PFO.
+---
 
-## 11. Open decisions (summary)
+## 11. Decisions (accepted defaults, 9 Dec 2026)
 
-1. Primary endpoint: trend in median EVI (default) vs level or `gs_ds`.
-2. Exposure definition: distance + salinity overrides (default) vs distance only vs elevation.
-3. Sample size: ~2 rivers per HU4 × size stratum (~750 tiles) vs 1 (~375).
-4. Driver list: sea-level trend, discharge trend, drought, tidal range, navigation channel.
-5. AUC: descriptive (default) vs a skill threshold.
+1. Primary endpoint: trend in median EVI, exposed minus control.
+2. Exposure: channel distance to the salt-water edge (exposed ≤ 10 km, control ≥ 25 km and
+   ≥ 5 km straight line), with per-river salinity overrides. The loss zone and elevation classes
+   are sensitivity runs.
+3. Sample: 2 rivers per HU4 × size stratum (about 750 tiles).
+4. Drivers: sea-level trend, discharge trend, drought index, tidal range, navigation channel.
+5. AUC: descriptive only.
+
+---
+
+## 12. Scaling plan
+
+### 12.1 What the pilot taught
+
+Each problem below was found on the pilot and would have been systematic at full scale.
+
+| Problem | Where seen | Fix in the workflow | Residual risk at scale |
+|---|---|---|---|
+| Open coastline used as the salt reference; estuaries ignored | Neches, Barataria (wells 48–71 km "inland") | salt-water edge from C-CAP 1996 estuarine classes (§2.2) | estuarine marsh that C-CAP maps as palustrine (as on the Neches) still needs overrides |
+| Pixel snapped to a fresh, leveed main stem beside brackish marsh | lower Mississippi, Atchafalaya | 5 km straight-line control rule (§2.3) | some backswamp is still assigned to the wrong river; HU12-constrained snapping is the full fix |
+| Networks that end short of the edge (sinks, fresh lakes, gaps) | Florida karst, Louisiana marsh, Texas bays (229 rivers) | review list; inland termini (> 25 km) excluded from the frame | the 2–25 km cases overstate distance, which is conservative for exposed pixels; the 5 km rule protects controls |
+| One random stream shared by all tiles | Suwannee H3C flipped when tiles were added | per-tile seed, 3 seeds (§4.1) | none |
+| Tiles silently dropped from extraction | 21 tiles on 9 Dec | step 03 gate (§7) | gate still to code |
+| Loss zone leaves few controls | 10–16 units against 22; none on Bayou Cutler | loss zone kept as a sensitivity run | none for the primary analysis |
+| HUC6 control pools | 318 small networks on HUC6 fallback | per-river control tiles in the draw (§3.4) | needs step 04 to group by river |
+
+### 12.2 Coverage now and still needed
+
+| Input | Pilot | Full coast | Work |
+|---|---|---|---|
+| Salt-water edge masks | 10,459 tiles (whole coast) | done | none |
+| Loss patches and zones | whole coast (01e, about 18 min) | done | none |
+| NHDPlus HR + salt tables | 9 HU4s (0311–0312, 0807–0809, 1201–1204) | every HU4 with a coastal outlet (New England 01, Mid-Atlantic 02, South Atlantic–Gulf 03, Lower Mississippi 08, Texas Gulf 12) | download each HU4's NHDPlus HR package and run 01f; minutes per HU4 |
+| River frame (01c) | pilot HU4s only | all coastal HU4s | cheap, no Landsat |
+| Landsat phenometrics (02) | 125 tiles | about 750 tiles in the draw | about 30 min per tile per task with 4 tasks, so about 4 days |
+| Extraction + stats (03–06c, 3 seeds × 10 settings) | about 30 min | about 6× the pilot | hours |
+| Overrides | 1 river (Neches) | evidence-based, coast-wide | see §12.3 |
+| Wells | 26 (FL, LA, TX) | no Atlantic wells | see §12.3 |
+
+### 12.3 Before the full run
+
+1. **Code** (§10): `01d_sample_rivers.py`, river-level units in step 04, `08_mixed_model.R`,
+   the config reader and the remaining QC gates. Then run the frozen workflow on the pilot and
+   compare it with §0.
+2. **Salt tables** for all coastal HU4s (01f), then the frame (01c). Check the frame's review
+   list per HU4 before the draw: share of rivers with `outlet_salt_km` > 2 km, and where they
+   are.
+3. **Override candidates** come from data, not judgement:
+   - USGS specific-conductance and salinity gauges (NWIS);
+   - CRMS stations (Louisiana);
+   - any other porewater sets.
+
+   A river gets an override when a gauge with a median above 2 ppt sits upstream of the C-CAP
+   edge. Each override is a row with its source, and a sensitivity run drops them all (§6 #9).
+4. **Atlantic validation.** The wells cover only Florida, Louisiana and Texas. Before claiming
+   coast-wide calibration, add Atlantic porewater or groundwater salinity data, or state that the
+   calibration is Gulf-only.
+5. **Draw, then Landsat.** Run the draw with a fixed seed, build the tile lists, freeze them in
+   `docs/run_inputs/`, and only then start step 02. About 4 days of Landsat is the longest step
+   and the one to avoid repeating.
