@@ -142,15 +142,17 @@ def sample_rasters(paths, x, y, groups):
     return out
 
 
-def add_channel_distance(g, nhd_dir, max_snap_m=3000.0):
-    """Along-channel distance to the coast from NHDPlus HR (per HU4 file)."""
+def add_channel_distance(g, nhd_dir, max_snap_m=3000.0, nhd_raw=None):
+    """Along-channel distance to the salt-water edge from NHDPlus HR (per HU4 file). With
+    nhd_raw (folder of the raw NHDPlus HR HU4 zips), each pixel is assigned to the flowline
+    of the catchment it lies in (swirs.nhd.drainage_assign) instead of the nearest one."""
     import geopandas as gpd
 
     from swirs import nhd
 
     cols = ["river_id", "terminal_id", "river_name", "channel_km", "snap_m", "stream_order",
             "totda_km2", "outlet_coast_km", "flowline_id", "channel_coast_km", "outlet_salt_km",
-            "channel_ref"]
+            "channel_ref", "drain", "snap_method"]
     res = pd.DataFrame(index=g.index, columns=cols, dtype=object)
     hu4 = g["huc8"].astype(str).str[:4] if "huc8" in g else pd.Series("all", index=g.index)
     for h, idx in g.groupby(hu4).groups.items():
@@ -158,10 +160,15 @@ def add_channel_distance(g, nhd_dir, max_snap_m=3000.0):
         if fl.empty:
             print(f"  no NHDPlus flowlines for HU4 {h} ({len(idx)} points)")
             continue
-        cd = nhd.channel_distance(gpd.GeoDataFrame(g.loc[idx]), fl, max_snap_m)
+        gi = gpd.GeoDataFrame(g.loc[idx])
+        asg = nhd.drainage_assign(gi, fl, nhd_raw, h, nhd_dir, max_snap_m) if nhd_raw and h != "all" else None
+        cd = nhd.channel_distance(gi, fl, max_snap_m, assign=asg)
+        if asg is not None:
+            print(f"  HU4 {h}: {len(idx)} pixels; assigned by " + ", ".join(
+                f"{k} {v}" for k, v in asg.snap_method.value_counts().items()), flush=True)
         res.loc[idx, cols] = cd.reindex(columns=cols)
     for c in cols:
-        if c not in ("river_name", "channel_ref"):
+        if c not in ("river_name", "channel_ref", "drain", "snap_method"):
             res[c] = pd.to_numeric(res[c])
     res["river_id"] = res["river_id"].astype("Int64").astype(str).replace("<NA>", "")
     res["terminal_id"] = res["terminal_id"].astype("Int64").astype(str).replace("<NA>", "")
@@ -172,7 +179,7 @@ def add_channel_distance(g, nhd_dir, max_snap_m=3000.0):
 
 
 def add_covariates(df, dem=None, shoreline=None, huc8=None, nhd_dir=None, max_snap_m=3000.0,
-                   salt_edge=None):
+                   salt_edge=None, nhd_raw=None):
     import geopandas as gpd
 
     g = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df.x, df.y), crs=CRS)
@@ -191,7 +198,7 @@ def add_covariates(df, dem=None, shoreline=None, huc8=None, nhd_dir=None, max_sn
         g = gpd.sjoin(g, h[keep], how="left", predicate="within").drop(columns="index_right")
         g = g[~g.index.duplicated()]
     if nhd_dir:
-        g = add_channel_distance(g, nhd_dir, max_snap_m)
+        g = add_channel_distance(g, nhd_dir, max_snap_m, nhd_raw)
     if salt_edge:  # straight-line distance to the salt-water edge (swirs.salt)
         from swirs.salt import SaltEdge
         g["dist_salt_m"] = SaltEdge(salt_edge).distance(g.x.values, g.y.values)
@@ -212,26 +219,28 @@ def main():
     ap.add_argument("--tiles", nargs="+", default=None,
                     help="tiles CSVs to sample (default: <run>/tiles.csv plus any <run>/tiles_*.csv); "
                          "upstream control tiles lie outside the coastal grid, so list them here")
+    ap.add_argument("--nhd-raw", help="raw NHDPlus HR HU4 zips (data/raw): assign pixels by catchment "
+                    "(drainage) instead of nearest flowline")
     ap.add_argument("--salt-edge", help="salt-water edge folder from 01f_salt_edge.py "
                     "(adds dist_salt_m; channel_km is measured to the edge when the NHDPlus "
                     "salt tables exist)")
     ap.add_argument("--seed", type=int, default=0, help="pixel-sample seed (per tile; default 0)")
-    ap.add_argument("--max-snap-m", type=float, default=3000.0,
-                    help="max distance from a pixel to its flowline (default 3000 m)")
+    ap.add_argument("--max-snap-m", type=float, default=1500.0,
+                    help="max distance from a pixel to its flowline (default 1500 m)")
     a = ap.parse_args()
     run = Path(a.run)
 
     if a.wells:
         wdf = extract_wells(run, a.wells, a.wells_summary)
         wdf = add_covariates(wdf.dropna(subset=["x"]), a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m,
-                             a.salt_edge)
+                             a.salt_edge, a.nhd_raw)
         wdf.to_csv(run / "wells_phenometrics.csv", index=False)
         print(f"wells -> {run / 'wells_phenometrics.csv'} ({len(wdf)} rows)")
     tl = a.tiles or [run / "tiles.csv"] + sorted(p for p in run.glob("tiles_*.csv")
                                                  if not p.name.endswith((".scores.csv", "_targets.csv")))
     print("tile lists: " + ", ".join(Path(f).name for f in tl))
     s = sample_tiles(run, tl, a.n_per_tile, a.seed)
-    s = add_covariates(s, a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m, a.salt_edge)
+    s = add_covariates(s, a.dem, a.shoreline, a.huc8, a.nhd, a.max_snap_m, a.salt_edge, a.nhd_raw)
     s.to_parquet(run / "cfs_samples.parquet", index=False)
     s.to_csv(run / "cfs_samples.csv.gz", index=False, float_format="%.5g")  # for R without arrow
     print(f"samples -> {run / 'cfs_samples.parquet'} ({len(s):,} pixels)")

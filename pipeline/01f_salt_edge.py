@@ -14,7 +14,8 @@ Bay) got channel distances of 50-70 km for swamp next to brackish water. The edg
    * walking down DnHydroSeq, the PathLength of the first touch on each flowline's
      downstream path (psalt_km = PathLength(s) + touch_t_km(s));
    * for each terminal system, the straight-line distance from its outlet to the
-     edge (outlet_salt_km), used where no flowline on the path touches the edge.
+     edge (outlet_salt_km), used where no flowline on the path touches the edge, and its
+     outlet class (edge / coastal_water / inland): whether it drains to salt water at all.
    Written to <nhd>/salt_<hu4>.parquet; swirs.nhd.load_flowlines merges it, and
    swirs.nhd.channel_distance then returns channel_km measured to the salt-water
    edge (the coastline-based value is kept as channel_coast_km).
@@ -153,6 +154,55 @@ def flowline_touch(fl, edge, step=30.0):
     return np.clip(t, 0, None)
 
 
+WATER_WB = (390, 436, 493)  # NHDWaterbody: LakePond, Reservoir, Estuary (not SwampMarsh 466)
+WATER_AREA = (312, 336, 445, 460, 537)  # NHDArea: BayInlet, CanalDitch, SeaOcean, StreamRiver, complex channels
+
+
+def coastal_water(gpkg, edge, coastline, link_m=60.0, reach_m=250.0, min_km2=0.001):
+    """Open-water polygons (NHD waterbodies and areas) grouped into connected bodies, and
+    whether each body reaches the salt-water edge, the coastline or the sea. Returns
+    (polygons GeoDataFrame with `body` and `coastal`, STRtree over them)."""
+    import geopandas as gpd
+    import pyogrio
+    import shapely
+    from shapely import STRtree
+
+    parts = []
+    for layer, codes in (("NHDWaterbody", WATER_WB), ("NHDArea", WATER_AREA)):
+        g = pyogrio.read_dataframe(gpkg, layer=layer, columns=["FType", "AreaSqKm"])
+        g = g[g.FType.isin(codes) & (g.AreaSqKm.fillna(0) >= min_km2)]
+        parts.append(g)
+    w = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs=parts[0].crs).to_crs(CRS)
+    w["geometry"] = shapely.force_2d(w.geometry.values)
+    w = w[~w.geometry.is_empty].reset_index(drop=True)
+    tree = STRtree(w.geometry.values)
+    a_i, b_i = tree.query(w.geometry.values, predicate="dwithin", distance=link_m)
+    parent = np.arange(len(w))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i, j in zip(a_i, b_i):
+        ri, rj = find(i), find(j)
+        if ri != rj:
+            parent[ri] = rj
+    w["body"] = [find(i) for i in range(len(w))]
+    sea = w.FType.isin([445, 312, 493])
+    e_tree = STRtree(shapely.points(edge.xy))
+    near_edge = np.zeros(len(w), bool)
+    qi, _ = e_tree.query(w.geometry.values, predicate="dwithin", distance=reach_m)
+    near_edge[np.unique(qi)] = True
+    near_coast = np.zeros(len(w), bool)
+    if coastline is not None and len(coastline):
+        ci, _ = STRtree(coastline.geometry.values).query(w.geometry.values, predicate="dwithin", distance=reach_m)
+        near_coast[np.unique(ci)] = True
+    hit = pd.Series(sea.values | near_edge | near_coast).groupby(w.body.values).any()
+    w["coastal"] = w.body.map(hit).values
+    return w, tree
+
+
 def do_hu4(hu, a, edge):
     import geopandas as gpd
     import pyogrio
@@ -200,15 +250,31 @@ def do_hu4(hu, a, edge):
     on_edge = edge.touch(ex, ey)
     od[on_edge] = 0.0
     outlet = pd.Series(od, index=term.terminalpa.astype("int64").values)
+    # outlet class: does the terminal system drain to salt water?
+    #   edge           some flowline of the system touches the edge, or the outlet is <= flag_km from it
+    #   coastal_water  the outlet ends in (<= outlet_link_m) a connected body of lakes / estuary / bay / sea
+    #                  that reaches the edge or the coastline (e.g. Lake Maurepas -> Pontchartrain)
+    #   inland         neither: sinks, closed basins, networks ending in freshwater lakes or marsh
+    gk = f"/vsizip/{raw}/{inner}"
+    coast = gpd.read_file(a.coastline).to_crs(CRS) if a.coastline else None
+    w, wtree = coastal_water(gk, edge, coast)
+    oi, wi = wtree.query(shapely.points(np.column_stack([ex, ey])), predicate="dwithin", distance=a.outlet_link_m)
+    cw = pd.Series(w.coastal.values[wi]).groupby(oi).any().reindex(range(len(term)), fill_value=False).values
+    touch_sys = fl.assign(t=t).groupby("terminalpa").t.apply(lambda s: bool(np.isfinite(s).any()))
+    sys_touch = term.terminalpa.map(touch_sys).fillna(False).values.astype(bool)
+    ocls = np.where(sys_touch | (od <= a.flag_km), "edge", np.where(cw, "coastal_water", "inland"))
+    oclass = pd.Series(ocls, index=term.terminalpa.astype("int64").values)
     fl_out = pd.DataFrame({"nhdplusid": fl.nhdplusid.astype("int64").values, "touch_t_km": t})
     fl_out = fl_out.merge(v[["nhdplusid", "psalt_km"]], on="nhdplusid", how="left")
     fl_out["outlet_salt_km"] = fl.terminalpa.astype("int64").map(outlet).values
+    fl_out["outlet_class"] = fl.terminalpa.astype("int64").map(oclass).values
     fl_out.to_parquet(Path(a.nhd) / f"salt_{hu}.parquet", index=False)
     riv = term[["terminalpa", "river_id", "river_name", "outlet_coast_km"]].copy()
     riv["outlet_salt_km"] = od
     riv["any_touch"] = riv.terminalpa.map(fl.assign(t=t).groupby("terminalpa").t.apply(
         lambda s: bool(np.isfinite(s).any())))
     riv["flag_outlet_gt2km"] = riv.outlet_salt_km > a.flag_km
+    riv["outlet_class"] = ocls
     riv.to_csv(Path(a.out) / f"rivers_{hu}.csv", index=False)
     big = riv.merge(fl.groupby("terminalpa").totdasqkm.max().rename("da"), left_on="terminalpa",
                     right_index=True)
@@ -216,7 +282,8 @@ def do_hu4(hu, a, edge):
     print(f"HU4 {hu}: {len(fl):,} flowlines, {np.isfinite(t).sum():,} touch the edge; "
           f"{len(big)} terminal systems >= 100 km2: median outlet to coastline "
           f"{big.outlet_coast_km.median():.1f} km, to salt edge {big.outlet_salt_km.median():.1f} km; "
-          f"{int(big.flag_outlet_gt2km.sum())} end > {a.flag_km:g} km from the edge", flush=True)
+          f"{int(big.flag_outlet_gt2km.sum())} end > {a.flag_km:g} km from the edge; outlet classes "
+          + ", ".join(f"{k} {v}" for k, v in riv.outlet_class.value_counts().items()), flush=True)
 
 
 def main():
@@ -234,6 +301,8 @@ def main():
                     help="edge tiles: grid tiles within this distance of the coastline")
     ap.add_argument("--min-patch-px", type=int, default=10, help="smallest estuarine patch kept")
     ap.add_argument("--flag-km", type=float, default=2.0, help="QC: list outlets farther than this")
+    ap.add_argument("--outlet-link-m", type=float, default=500.0,
+                    help="an outlet this close to a coastal water body drains to it (networks often stop at a bank)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--skip-edge", action="store_true", help="reuse <out>/edge60.npz")
     a = ap.parse_args()

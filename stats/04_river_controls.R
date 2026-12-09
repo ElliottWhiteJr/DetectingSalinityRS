@@ -60,13 +60,13 @@ suppressPackageStartupMessages({
 parse_args <- function(argv) {
   opt <- list(run = NULL, out = NULL, control_by = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
               exposed_max_elev = 1.5, ctrl_min_km = 25, exposed_max_km = 10,
-              max_snap_m = 1500, ctrl_min_salt_km = 5, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
+              max_snap_m = 1500, ctrl_min_salt_km = 5, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, zone_loss = "all", overrides = "config/river_overrides.csv", drop_inland = 1, evidence = "data/salinity/river_evidence.csv", require_evidence = "substantiated", qc_strict = NA, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
   i <- 1
   while (i <= length(argv)) {
     key <- gsub("-", "_", sub("^--", "", argv[i]))
     if (!key %in% names(opt)) stop("unknown option ", argv[i])
     val <- argv[i + 1]
-    opt[[key]] <- if (key %in% c("run", "out", "control_by", "zone_loss", "overrides")) val else as.numeric(val)
+    opt[[key]] <- if (key %in% c("run", "out", "control_by", "zone_loss", "overrides", "evidence", "require_evidence")) val else as.numeric(val)
     i <- i + 2
   }
   if (is.null(opt$run)) stop("--run is required")
@@ -153,6 +153,36 @@ if (chan) {
   raw <- apply_ovr(raw)
   if (!is.null(ovr)) say("salt-limit overrides: %s", paste(sprintf("%s +%g km (%d px)", ovr$river_name,
       ovr$salt_limit_km, sapply(ovr$river_id, function(r) sum(raw$river_id == r))), collapse = "; "))
+  if ("snap_method" %in% names(raw))
+    say("drainage assignment: %s", paste(sprintf("%s %d", names(table(raw$snap_method)),
+        table(raw$snap_method)), collapse = ", "))
+  # pixels on networks whose outlet reaches neither the salt-water edge nor coastal water
+  # (pipeline/01f_salt_edge.py outlet_class) cannot be salt-exposed and make poor controls
+  inland_drop <- NULL
+  if (opt$drop_inland > 0 && "drain" %in% names(raw)) {
+    inland_drop <- raw %>% filter(drain == "inland") %>% group_by(river_id, river_name) %>%
+      summarise(n = n(), median_channel_km = median(channel_km), .groups = "drop") %>% arrange(desc(n))
+    raw <- raw %>% filter(is.na(drain) | drain != "inland")
+    say("dropped %d pixels on %d inland-draining networks", sum(inland_drop$n), nrow(inland_drop))
+  }
+  # measured salinity (pipeline/01g_salinity_evidence.py, WQP): exposed pixels only on rivers
+  # with salinity substantiated in the exposed reach; controls beyond the measured salt reach
+  ev <- if (nzchar(opt$evidence) && file.exists(opt$evidence))
+    read.csv(opt$evidence, colClasses = c(river_id = "character")) else NULL
+  raw$evidence <- "no_data"; raw$ctrl_limit_km <- 0
+  if (!is.null(ev)) {
+    k <- match(raw$river_id, ev$river_id)
+    raw$evidence[!is.na(k)] <- ev$evidence[k[!is.na(k)]]
+    lim <- ev$ctrl_limit_km[k]; lim[!is.finite(lim)] <- 0
+    raw$ctrl_limit_km <- lim
+    say("salinity evidence (%s): %s", opt$evidence, paste(sprintf("%s %d px", names(table(raw$evidence)),
+        table(raw$evidence)), collapse = ", "))
+  }
+  raw$ev_ok <- switch(opt$require_evidence,
+                      substantiated = raw$evidence == "substantiated",
+                      not_fresh = raw$evidence != "fresh_measured",
+                      none = TRUE, stop("--require-evidence substantiated|not_fresh|none"))
+  say("exposed pixels require salinity evidence: %s", opt$require_evidence)
   if ("channel_ref" %in% names(raw))
     say("channel distance measured to: %s", paste(names(table(raw$channel_ref)), collapse = ", "))
   say("channel mode: kept %d of %d pixels within %g m of an NHDPlus flowline",
@@ -172,6 +202,8 @@ say("%d sample pixels in %d %s basins (%d HUC8s) after filtering", nrow(raw),
 has_salt <- chan && "dist_salt_m" %in% names(raw)
 raw <- raw %>% mutate(far_salt = if (has_salt)
   !is.finite(dist_salt_m) | dist_salt_m >= opt$ctrl_min_salt_km * 1000 else TRUE)
+if (chan) raw <- raw %>% mutate(far_salt = far_salt & channel_km_edge >= ctrl_limit_km)
+if (!chan) raw$ev_ok <- TRUE
 if (has_salt) say("controls also >= %g km straight-line from the salt-water edge", opt$ctrl_min_salt_km)
 ctrl_flag <- function(px, level) {
   g <- px %>% group_by(.data[[level]])
@@ -207,8 +239,8 @@ px <- px %>%
   left_join(unit_of %>% select(basin1, huc6_main, ctrl_scale, ctrl_unit), by = "basin1") %>%
   mutate(thr = ifelse(ctrl_scale == "HUC6", thr6, thr1),
          is_ctrl = ifelse(ctrl_scale == "HUC6", ctrl6, ctrl1),
-         exposed = switch(opt$control_by, zone = near_loss,
-                          channel = dmet <= opt$exposed_max_km,
+         exposed = switch(opt$control_by, zone = near_loss & ev_ok,
+                          channel = dmet <= opt$exposed_max_km & ev_ok,
                           elev_m <= opt$exposed_max_elev),
          group = case_when(is_ctrl ~ "control", exposed ~ "exposed", TRUE ~ "intermediate"))
 
@@ -515,6 +547,12 @@ if (has_salt) {
   qc$info$controls_removed_near_salt_edge <- near
   say("QC: %d channel-control candidates removed for lying < %g km from the salt-water edge (%d rivers)",
       sum(near$n), opt$ctrl_min_salt_km, nrow(near))
+}
+if (chan && !is.null(inland_drop)) qc$info$pixels_dropped_inland_drainage <- inland_drop
+if (chan) {
+  qc$info$salinity_evidence <- raw %>% group_by(river_id, river_name, evidence) %>%
+    summarise(n = n(), ctrl_limit_km = first(ctrl_limit_km), .groups = "drop") %>% arrange(desc(n))
+  if ("snap_method" %in% names(raw)) qc$info$snap_method <- as.list(table(raw$snap_method))
 }
 for (f in qc$fail) say("QC FAIL: %s", f)
 if (!length(qc$fail)) say("QC: all gates passed")

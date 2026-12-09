@@ -185,20 +185,109 @@ def _last_point(geoms):
     return np.array(out, dtype=object)
 
 
-def channel_distance(points: gpd.GeoDataFrame, flowlines: gpd.GeoDataFrame,
-                     max_snap_m=3000.0) -> pd.DataFrame:
-    """Snap points to the nearest flowline and compute along-channel distance.
+def drainage_assign(points: gpd.GeoDataFrame, flowlines: gpd.GeoDataFrame, raw_dir, hu4,
+                    nhd_dir=None, max_snap_m=1500.0) -> pd.DataFrame:
+    """Assign each point to the flowline it drains to, not merely the nearest one.
 
-    Returns a DataFrame aligned with `points.index` with columns
+    1. catchment: the NHDPlus HR catchment (NHDPlusCatchment, from the raw HU4 GeoPackage)
+       holding the point; its NHDPlusID is the flowline it drains to. Catchments follow
+       the 10 m DEM and NHDPlus walls, so backswamp behind a levee drains to the bayou
+       or canal of its own catchment, not to the leveed main stem next to it.
+    2. hu12: if that catchment's flowline is not in the network (isolated, coastline or
+       ditch features), the nearest network flowline within max_snap_m inside the same
+       HU12 (data/nhdplus/wbdhu12_<hu4>.gpkg).
+    3. none: neither; the point is left unassigned.
+
+    Returns DataFrame(index=points.index, flowline_index, snap_method).
+    """
+    import zipfile
+
+    import pyogrio
+
+    pts = points[["geometry"]].to_crs(CRS)
+    out = pd.DataFrame({"flowline_index": np.nan, "snap_method": "none"}, index=points.index)
+    raw = next(Path(raw_dir).glob(f"NHDPLUS_H_{hu4}_HU4_GPKG*.zip"), None)
+    ids = pd.Series(flowlines.index.values, index=flowlines.nhdplusid.astype("int64").values)
+    ids = ids[~ids.index.duplicated()]
+    if raw is not None:
+        # cache the HU4 catchment layer once (reading it from the zip per call is slow)
+        cache = Path(nhd_dir or Path(raw_dir)) / f"catchment_{hu4}.parquet"
+        if cache.exists():
+            cat = gpd.read_parquet(cache)
+        else:
+            with zipfile.ZipFile(raw) as zf:
+                inner = next(n for n in zf.namelist() if n.lower().endswith(".gpkg"))
+            cat = pyogrio.read_dataframe(f"/vsizip/{raw}/{inner}", layer="NHDPlusCatchment",
+                                         columns=["NHDPlusID"]).to_crs(CRS)
+            cat.to_parquet(cache)
+        bb = pts.total_bounds + np.array([-2000, -2000, 2000, 2000])
+        cat = cat.iloc[cat.sindex.query(shapely.box(*bb))]
+        j = gpd.sjoin(pts, cat, how="left", predicate="within")
+        j = j[~j.index.duplicated()]
+        cid = j["NHDPlusID"].astype("float").astype("Int64")
+        fi = cid.map(ids)
+        ok = fi.notna()
+        out.loc[ok[ok].index, "flowline_index"] = fi[ok].astype(float)
+        out.loc[ok[ok].index, "snap_method"] = "catchment"
+    todo = out.index[out.snap_method == "none"]
+    h12p = Path(nhd_dir or "") / f"wbdhu12_{hu4}.gpkg"
+    if len(todo) and h12p.exists():
+        h12 = gpd.read_file(h12p).to_crs(CRS)
+        hc = next(c for c in h12.columns if c.lower() == "huc12")
+        h12 = h12[[hc, "geometry"]].rename(columns={hc: "huc12"})
+        pj = gpd.sjoin(pts.loc[todo], h12, how="left", predicate="within")
+        pj = pj[~pj.index.duplicated()]
+        bb = pts.loc[todo].total_bounds + np.array([-1, -1, 1, 1]) * (max_snap_m + 5000)
+        near = flowlines.iloc[flowlines.sindex.query(shapely.box(*bb))]
+        mid = gpd.GeoDataFrame(geometry=near.geometry.interpolate(0.5, normalized=True), crs=CRS)
+        fj = gpd.sjoin(mid, h12, how="left", predicate="within")
+        fh = fj[~fj.index.duplicated()]["huc12"]
+        for code, sub in pj.dropna(subset=["huc12"]).groupby("huc12"):
+            cand = flowlines.loc[fh.index[fh == code]]
+            if cand.empty:
+                continue
+            nj = gpd.sjoin_nearest(sub[["geometry"]], cand[["geometry"]], how="left",
+                                   max_distance=max_snap_m)
+            nj = nj[~nj.index.duplicated()].dropna(subset=["index_right"])
+            out.loc[nj.index, "flowline_index"] = nj["index_right"].astype(float).values
+            out.loc[nj.index, "snap_method"] = "hu12"
+    return out
+
+
+def channel_distance(points: gpd.GeoDataFrame, flowlines: gpd.GeoDataFrame,
+                     max_snap_m=3000.0, assign: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Snap points to a flowline and compute along-channel distance.
+
+    Without `assign`, each point snaps to the nearest flowline within max_snap_m. With
+    `assign` (drainage_assign), each point uses its assigned flowline instead; points with
+    none get NaN. Returns a DataFrame aligned with `points.index` with columns
     river_id (distributaries merged), terminal_id, river_name, channel_km,
-    snap_m, stream_order, totda_km2, outlet_coast_km, flowline_id. Points with no flowline within
-    max_snap_m get NaN.
+    snap_m, stream_order, totda_km2, outlet_coast_km, flowline_id, and, with the salt tables,
+    outlet_salt_km, channel_ref and drain (edge: the downstream path reaches the salt-water
+    edge; otherwise the system's outlet class, coastal_water or inland).
     """
     pts = points[["geometry"]].to_crs(CRS)
-    j = gpd.sjoin_nearest(pts, flowlines, how="left", max_distance=max_snap_m,
-                          distance_col="snap_m")
-    j = j[~j.index.duplicated()]
+    if assign is None:
+        j = gpd.sjoin_nearest(pts, flowlines, how="left", max_distance=max_snap_m,
+                              distance_col="snap_m")
+        j = j[~j.index.duplicated()]
+    else:
+        fi = assign.reindex(pts.index)["flowline_index"]
+        j = pd.DataFrame(index=pts.index)
+        j["index_right"] = fi.values
+        have = fi.notna().values
+        att = flowlines.drop(columns="geometry").reindex(fi[have].astype(int).values)
+        att.index = pts.index[have]
+        j = j.join(att)
+        j = gpd.GeoDataFrame(j, geometry=pts.geometry, crs=CRS)
+        sm = np.full(len(j), np.nan)
+        sm[have] = shapely.distance(pts.geometry.values[have],
+                                    flowlines.geometry.reindex(fi[have].astype(int).values).values)
+        j["snap_m"] = sm
+        j["snap_method"] = assign.reindex(pts.index)["snap_method"].values
     out = pd.DataFrame(index=points.index)
+    if "snap_method" in j:
+        out["snap_method"] = j["snap_method"]
     hit = j["index_right"].notna()
     line = flowlines.geometry.reindex(j.loc[hit, "index_right"].astype(int)).values
     along = shapely.line_locate_point(line, j.loc[hit].geometry.values)
@@ -230,6 +319,13 @@ def channel_distance(points: gpd.GeoDataFrame, flowlines: gpd.GeoDataFrame,
         osk[hit.values] = os_
         out["outlet_salt_km"] = osk
         out["channel_ref"] = np.where(np.isfinite(sk), "salt_edge", "")
+        reach = np.where(own | np.isfinite(ps), "edge", "")
+        if "outlet_class" in j:
+            oc = j.loc[hit, "outlet_class"].astype(object).fillna("").values
+            reach = np.where(reach == "edge", "edge", oc)
+        dr = np.full(len(out), "", dtype=object)
+        dr[hit.values] = reach
+        out["drain"] = dr
     else:
         out["channel_km"] = ck
         out["channel_ref"] = np.where(np.isfinite(ck), "coastline", "")
