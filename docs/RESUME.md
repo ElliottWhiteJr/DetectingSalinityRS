@@ -193,3 +193,12 @@ Rscript stats/04_river_controls.R --run runs/v1 --out runs/v1/stats_zone --contr
 ```
 
 `docs/run_inputs/post_zone.sh` does both after the post_lt chain.
+
+## Sensitivity grid (added 9 Dec 2026)
+
+The loss zone now has 5 and 10 km bands and a natural / anthropogenic split (01e takes about
+18 minutes with 4 workers). `docs/run_inputs/sensitivity.sh` runs seeds 0-2 (seeds 1-2 in
+`runs/v1_s1`, `runs/v1_s2`, which symlink `runs/v1/tiles`) x 10 exposure definitions through
+steps 03b, 04, 05 and 06c into `runs/v1/sensitivity/s<seed>/<config>/` (about 30 minutes), then
+`stats/09_sensitivity_summary.py` writes `runs/v1/sensitivity/summary.md`.
+

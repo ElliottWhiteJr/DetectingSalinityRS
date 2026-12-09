@@ -96,9 +96,17 @@ loss rather than distance:
   declining; they cannot be read as predicting loss. The early-warning AUC must not use this
   definition.
 
-**Required sensitivity runs** (§6): exposed ≤ 5 / 10 / 15 km × control ≥ 25 / 40 km,
-the elevation definition, and the loss zone at 500 / 1000 / 2000 m buffers, with loss labels
-1–4 vs 1–3 (excluding development and agriculture).
+**Loss-zone reporting (9 Dec 2026).** All loss types count toward the zone. For reporting, loss
+is split by its 2021 C-CAP class: **anthropogenic** = developed (2–5), cultivated (6),
+pasture/hay (7); **natural** = every other class (scrub-shrub, marsh, water/shore, upland
+forest, grassland, bare). Patches carry `loss_type`; samples carry `dist_loss_natural_m` and
+`dist_loss_anthropogenic_m`; step 04 takes `--zone-loss all|natural|anthropogenic`. Controls are
+always farther than max(2 km, buffer) from loss of any type.
+
+**Required sensitivity runs** (§6): pixel-sample seeds 0 / 1 / 2 × {distance rule; loss zone at
+1 / 5 / 10 km for all, natural and anthropogenic loss} (`docs/run_inputs/sensitivity.sh`,
+summary by `stats/09_sensitivity_summary.py`); also exposed ≤ 5 / 10 / 15 km × control
+≥ 25 / 40 km and the elevation definition.
 
 ### 2.4 Unit of analysis
 - **River** (NHDPlus `river_id`, a unique terminal flowline network), nested in **HU4**.
@@ -239,7 +247,10 @@ pixels:   {ccap_base: 1996, ccap_end: 2021, stable_pfo: true, min_obs: 20}
 snap:     {max_snap_m: 1500}
 classes:  {by: channel, exposed_max_km: 10, ctrl_min_km: 25,
            zone: {loss_labels: [1, 2, 3, 4], min_patch_px: 4, max_coast_km: 20,
-                  buffer_m: 1000, ctrl_min_loss_m: 2000},
+                  buffer_m: [1000, 5000, 10000], ctrl_min_loss_m: 2000,
+                  loss_types: [all, natural, anthropogenic],
+                  anthropogenic_classes: [2, 3, 4, 5, 6, 7]},
+seeds:    [0, 1, 2]   # step 03 pixel draw (per tile); steps 04/05 use seed + 1
            exposed_max_elev: 1.5, ctrl_min_elev: 2.0, overrides: config/river_overrides.csv}
 units:    {min_exposed_px: 300, min_ctrl_px: 300, min_river_km: 40}
 sampling: {rivers_per_stratum: 2, size_strata: 3, per_river: 2, per_group: 3, seed: 1}
