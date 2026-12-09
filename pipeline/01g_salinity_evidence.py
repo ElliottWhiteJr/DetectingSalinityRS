@@ -126,6 +126,10 @@ def main():
     ap.add_argument("--snap-m", type=float, default=500.0)
     ap.add_argument("--fresh-ppt", type=float, default=0.5)
     ap.add_argument("--brackish-ppt", type=float, default=2.0)
+    ap.add_argument("--reach-ppt", type=float, default=2.0,
+                    help="p90 salinity that extends the measured salt reach (the 0.5 ppt fresh limit "
+                         "still substantiates a river; 0.5-2 ppt p90 is within hard fresh water on "
+                         "the Texas coastal plain, docs/figures/salinity_override_candidates.png)")
     ap.add_argument("--exposed-km", type=float, default=10.0)
     ap.add_argument("--margin-km", type=float, default=5.0)
     ap.add_argument("--min-obs", type=int, default=3, help="results needed to summarise a station")
@@ -212,7 +216,7 @@ def main():
         two = np.flatnonzero(fr & np.append(fr[1:], True))
         fresh_wall = w.channel_km.values[two[0]] if len(two) else np.inf
         below = o[o.channel_km < fresh_wall]
-        salty = below[(below.sal_p90 >= a.fresh_ppt) & (below.n >= a.reach_min_obs)]
+        salty = below[(below.sal_p90 >= a.reach_ppt) & (below.n >= a.reach_min_obs)]
         brack = below[(below.sal_median >= a.brackish_ppt) & (below.n >= a.reach_min_obs)]
         exp = o[o.channel_km <= a.exposed_km]
         ev = ("substantiated" if (exp.sal_p90 >= a.fresh_ppt).any() else
@@ -227,11 +231,22 @@ def main():
                          stations=";".join(o.sort_values("channel_km").index.astype(str)[:20])))
     rv = pd.DataFrame(rows).sort_values("n_px", ascending=False)
     rv.to_csv(out / "river_evidence.csv", index=False)
-    oc = rv[rv.salt_reach_km > a.exposed_km]
+    # candidates are listed on the loose 0.5 ppt reach so that marginal rivers are still reviewed
+    rows_loose = {}
+    for rid in rv.river_id:
+        o = on[(on.river_id == rid) & (on.n >= a.reach_min_obs)].sort_values("channel_km")
+        fr = (o.sal_p90 < a.fresh_ppt).values
+        two = np.flatnonzero(fr & np.append(fr[1:], True))
+        wall = o.channel_km.values[two[0]] if len(two) else np.inf
+        sl = o[(o.channel_km < wall) & (o.sal_p90 >= a.fresh_ppt)]
+        rows_loose[rid] = float(sl.channel_km.max()) if len(sl) else np.nan
+    rv["salt_reach_05_km"] = rv.river_id.map(rows_loose)
+    rv.to_csv(out / "river_evidence.csv", index=False)
+    oc = rv[(rv.salt_reach_05_km > a.exposed_km) | (rv.salt_reach_km > a.exposed_km)]
     oc.to_csv(out / "override_candidates.csv", index=False)
     w = rv.groupby("evidence").agg(rivers=("river_id", "size"), pixels=("n_px", "sum"))
     print(w.to_string())
-    print(f"{len(oc)} rivers with salt (p90 >= {a.fresh_ppt} ppt) measured > {a.exposed_km:g} channel-km "
+    print(f"{len(oc)} rivers with salt (p90 >= {a.fresh_ppt} ppt, or reach p90 >= {a.reach_ppt}) measured > {a.exposed_km:g} channel-km "
           f"above the edge -> override_candidates.csv")
     print(f"-> {out}/river_evidence.csv, stations.csv")
 

@@ -17,17 +17,17 @@ processed. §12 gives the scaling plan and what the pilot taught.
 | Item | Result |
 |---|---|
 | Tiles / sampled PFO pixels | 125 / 61,888 (53,886 after the 1500 m snap and label filters) |
-| Units with exposed and control pixels | 18 (22 before the drainage/evidence rules; 4 Galveston Bay rivers lose their own controls to measured salt reaches of 32–38 km) |
+| Units with exposed and control pixels | 19 (22 before the drainage/evidence rules; 18 with a 0.5 ppt salt reach, which took Cedar and New bayous' controls on hard-fresh-water readings) |
 | Pixels dropped as inland-draining | 3,220 on 156 networks (seed 0), mostly unnamed Big Bend karst and isolated networks |
 | Salinity evidence (WQP) | 47 rivers substantiated, 1 measured fresh, 328 no data; exposed pixels only on substantiated rivers |
 | Regions in Table 3 | 4 of 4 (Suwannee, Big Bend, SE Louisiana, Neches); before the fix, 2 |
-| Unit support, distance rule (3 seeds) | H1B 91%, H3A 80%, H3C 67%, H1A 63%, H2A 61% (before: 86 / 71 / 62 / 53 / 61) |
+| Unit support, distance rule (3 seeds) | H1B 86%, H3A 79%, H1A 67%, H2A 66%, H3C 62% (before the drainage/evidence rules: 86 / 71 / 53 / 61 / 62) |
 | Without the evidence rule (3 seeds) | H1B 87%, H3A 68%, H3C 68%, H1A 54%, H2A 62% |
 | Unit support, loss zone 5–10 km | H1B 87–94%, H3A 77–87%, H1A 77–83%, but on only 10–12 units |
 | Basin drivers | 0 of 36 tests with p < 0.05 (4 before the fix, so those were artefacts) |
 | Well calibration (26 wells) | within-region ρ −0.61 (p50, p = 0.003), −0.70 (gs, p < 0.001); before −0.50 / −0.65 |
-| Swamp-loss AUC, HU4 held out | 0.61 (setting), 0.61 (+ phenology) |
-| QC gates | all pass; 42 rivers end > 2 km from the edge; 1,971 near-edge control candidates removed (11 rivers) |
+| Swamp-loss AUC, HU4 held out | 0.60 (setting), 0.61 (+ phenology) |
+| QC gates | all pass; 42 rivers end > 2 km from the edge; 928 near-edge control candidates removed (8 rivers) |
 
 Outputs: `runs/v1/stats`, `runs/v1/sensitivity/summary.md`, the results page
 (`docs/results_page/index.html`), and the QC map `docs/figures/qc04_review_map.png`.
@@ -328,7 +328,15 @@ conductance` from 1990 on, per HUC8 of the sampled rivers; conductance → salin
 - *substantiated*: a station ≤ 10 channel-km above the edge has p90 ≥ 0.5 ppt;
   *fresh_measured*: stations there, none that salty; *no_data*: none there.
 - Measured salt reach: walking upstream over stations with ≥ 10 results, the farthest with
-  p90 ≥ 0.5 ppt before two consecutive fresh ones. `ctrl_limit_km` = reach + 5 km.
+  p90 ≥ **2 ppt** (`--reach-ppt 2`) before two consecutive fresh (p90 < 0.5 ppt) ones.
+  `ctrl_limit_km` = reach + 5 km. The 0.5 ppt limit still decides *substantiated*; for the reach
+  it is too loose, because 0.5–2 ppt p90 (about 1,000–3,500 µS/cm) is within hard fresh water
+  on the Texas coastal plain (review: `docs/figures/salinity_override_candidates.png`,
+  `docs/tables/salinity/override_review.csv`).
+- Overrides accepted from that review (`config/river_overrides.csv`): Neches +35 km (kept;
+  wells), Calcasieu Ship Channel +32, East Bay Bayou +28 (drought pulses; weakest), Buffalo
+  Bayou / Houston Ship Channel +21, Bayou Sale (Terrebonne) +16. Rejected: Cedar, New, Chocolate,
+  Halls, East Fork Double bayous and Clear Creek (salt ≤ 10 km or only hard fresh water).
 - Pilot: 2,158 stations (215,508 results; TCEQ, Louisiana DEQ, Suwannee River WMD, USGS, FDEP,
   NPS) on the sample rivers. The Neches reach (35.2 km) matches its hand-set override (+35 km).
   Lower Atchafalaya has no station in its exposed reach and so no exposed pixels.

@@ -1,2 +1,6 @@
 river_id,river_name,salt_limit_km,source
-30000800000080,Neches River,35,"Porewater wells (2015-18) with median salinity 2.0-4.2 ppt lie 29.8-34.3 channel-km above the C-CAP 1996 salt-water edge; C-CAP maps the lower Neches marsh as palustrine. Salt edge moved 35 km upstream on this river."
+30000800000080,Neches River,35,"Porewater wells (2015-18) with median salinity 2.0-4.2 ppt lie 29.8-34.3 channel-km above the C-CAP 1996 salt-water edge; C-CAP maps the lower Neches marsh as palustrine. Salt edge moved 35 km upstream on this river. WQP confirms: Neches at IH-10 p90 13 ppt at 25.7 channel-km (1,950 results); p90 >= 0.5 ppt to 35.2 km."
+20000200001112,Calcasieu Ship Channel,32,"WQP (LDEQ, USGS): Calcasieu River at Burton Landing, 31.9 channel-km above the C-CAP 1996 salt-water edge, median 8-10 ppt, p90 18 ppt (565 results); p90 >= 2 ppt reach 31.9 km (docs/tables/salinity/override_review.csv)."
+30000100001302,East Bay Bayou,28,"WQP (TCEQ, USGS): Hillebrandt / Taylor bayous p90 about 2 ppt at 24-28 channel-km (Bayou Din at LaBelle Rd, Hillebrandt Bayou at Humble Rd), medians about 0.3 ppt: drought salt pulses; p90 >= 2 ppt reach 28.2 km. Weakest accepted case."
+30000100002629,Buffalo Bayou,21,"WQP (TCEQ): Houston Ship Channel, Greens and Sims bayous tidal, medians 4-9 ppt; p90 >= 2 ppt reach 20.6 channel-km (Sims Bayou tidal at Lawndale, p90 10.5 ppt)."
+20000100001000,Bayou Sale,16,"WQP (LDEQ): Terrebonne / Houma ICWW reach brackish (p90 >= 2 ppt) to 15.8 channel-km above the edge; Houma itself p90 1.0 ppt, median 0.2 ppt (drought pulses only)."
