@@ -78,8 +78,27 @@ per river with its source. Alternatives: (a) distance only; (b) elevation-based 
 (`--control-by elev`: exposed ≤ 1.5 m, control ≥ 2 m NAVD88), already implemented in step 04;
 (c) both, with elevation as the sensitivity run.
 
+**Loss-zone definition (implemented 9 Dec 2026, under evaluation).** Exposure from observed swamp
+loss rather than distance:
+- Loss pixels: C-CAP 1996 class 13 (PFO) that are any other class in 2021 (`--loss-labels`
+  can restrict this to scrub-shrub / marsh / water). Patches < 4 pixels (8-connected) are dropped
+  as classification noise. Patches farther than 20 km (straight line) from the coastline are
+  ignored, so inland harvest and development do not create exposed zones.
+- Exposed: swamp within `zone_buffer_m = 1000` m of a coastal loss patch, whatever its channel
+  distance.
+- Control: the channel rule above (≥ 25 km and above the river's upper quartile), **and** more
+  than `ctrl_min_loss_m = 2000` m from any coastal loss patch.
+- Code: `pipeline/01e_exposed_zone.py` (loss patches and zone rasters, whole coast) →
+  `pipeline/03b_tag_exposed_zone.py` (adds `dist_loss_m` to the samples after step 03) →
+  `stats/04_river_controls.R --control-by zone`.
+- Caveat: the zone is built from the 1996→2021 change, so the exposed class is partly defined by
+  the outcome. Trend tests in the zone ask whether the swamp that *survived* next to loss is
+  declining; they cannot be read as predicting loss. The early-warning AUC must not use this
+  definition.
+
 **Required sensitivity runs** (§6): exposed ≤ 5 / 10 / 15 km × control ≥ 25 / 40 km,
-and the elevation definition.
+the elevation definition, and the loss zone at 500 / 1000 / 2000 m buffers, with loss labels
+1–4 vs 1–3 (excluding development and agriculture).
 
 ### 2.4 Unit of analysis
 - **River** (NHDPlus `river_id`, a unique terminal flowline network), nested in **HU4**.
@@ -219,6 +238,8 @@ version: workflow-v1
 pixels:   {ccap_base: 1996, ccap_end: 2021, stable_pfo: true, min_obs: 20}
 snap:     {max_snap_m: 1500}
 classes:  {by: channel, exposed_max_km: 10, ctrl_min_km: 25,
+           zone: {loss_labels: [1, 2, 3, 4], min_patch_px: 4, max_coast_km: 20,
+                  buffer_m: 1000, ctrl_min_loss_m: 2000},
            exposed_max_elev: 1.5, ctrl_min_elev: 2.0, overrides: config/river_overrides.csv}
 units:    {min_exposed_px: 300, min_ctrl_px: 300, min_river_km: 40}
 sampling: {rivers_per_stratum: 2, size_strata: 3, per_river: 2, per_group: 3, seed: 1}

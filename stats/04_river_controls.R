@@ -18,6 +18,11 @@
 #   control  = persistent swamp at or above the basin's upper-quartile
 #              elevation (and >= --ctrl-min-elev m) and median distance to coast
 #   exposed  = swamp <= --exposed-max-elev m (NAVD88)
+# --control-by zone (needs 03b_tag_exposed_zone.py):
+#   basin and control as for channel, but controls must also lie more than
+#   --ctrl-min-loss-m from any coastal swamp-loss patch (01e_exposed_zone.py)
+#   exposed  = swamp within --zone-buffer-m of a coastal loss patch (C-CAP 1996
+#              PFO that is another class in 2021), whatever its channel distance
 # others = intermediate; used in the continuous models only
 #
 # Then, per basin:
@@ -38,6 +43,7 @@
 #       [--control-by channel|elevation] [--ctrl-q 0.75]
 #       [--ctrl-min-km 25] [--exposed-max-km 10] [--max-snap-m 1500]
 #       [--ctrl-min-elev 2] [--exposed-max-elev 1.5]
+#       [--zone-buffer-m 1000] [--ctrl-min-loss-m 2000]   (zone mode)
 #       [--min-n 30] [--n-test 200] [--alpha 0.05] [--seed 1]
 #
 # Packages: dplyr, tidyr, mgcv, ggplot2 (arrow optional).
@@ -53,7 +59,7 @@ suppressPackageStartupMessages({
 parse_args <- function(argv) {
   opt <- list(run = NULL, out = NULL, control_by = NULL, ctrl_min_elev = 2, ctrl_q = 0.75,
               exposed_max_elev = 1.5, ctrl_min_km = 25, exposed_max_km = 10,
-              max_snap_m = 1500, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
+              max_snap_m = 1500, zone_buffer_m = 1000, ctrl_min_loss_m = 2000, min_n = 30, n_test = 200, alpha = 0.05, seed = 1)
   i <- 1
   while (i <= length(argv)) {
     key <- gsub("-", "_", sub("^--", "", argv[i]))
@@ -109,8 +115,16 @@ raw <- raw %>%
   filter(!is.na(huc8), is.finite(elev_m), is.finite(dist_coast_m), ccap_label %in% 0:3)
 has_nhd <- all(c("channel_km", "river_id", "snap_m") %in% names(raw))
 if (is.null(opt$control_by)) opt$control_by <- if (has_nhd) "channel" else "elevation"
-if (opt$control_by == "channel" && !has_nhd) stop("--control-by channel needs 03_extract.py --nhd")
-if (opt$control_by == "channel") {
+chan <- opt$control_by %in% c("channel", "zone")
+if (chan && !has_nhd) stop("--control-by ", opt$control_by, " needs 03_extract.py --nhd")
+if (opt$control_by == "zone") {
+  if (!"dist_loss_m" %in% names(raw)) stop("--control-by zone needs pipeline/03b_tag_exposed_zone.py")
+  raw <- raw %>% mutate(near_loss = is.finite(dist_loss_m) & dist_loss_m <= opt$zone_buffer_m,
+                        far_loss = !is.finite(dist_loss_m) | dist_loss_m > opt$ctrl_min_loss_m)
+  say("zone mode: exposed = within %g m of coastal loss; controls > %g m from it",
+      opt$zone_buffer_m, opt$ctrl_min_loss_m)
+}
+if (chan) {
   n0 <- nrow(raw)
   raw <- raw %>%
     filter(is.finite(channel_km), is.finite(snap_m), snap_m <= opt$max_snap_m,
@@ -129,10 +143,11 @@ say("%d sample pixels in %d %s basins (%d HUC8s) after filtering", nrow(raw),
 # ------------------------------------------------------------------ controls
 ctrl_flag <- function(px, level) {
   g <- px %>% group_by(.data[[level]])
-  g <- if (opt$control_by == "channel") {
+  g <- if (chan) {
     # upstream reaches of the same river network
     g %>% mutate(thr = max(opt$ctrl_min_km, quantile(dmet, opt$ctrl_q, na.rm = TRUE)),
-                 flag = ccap_label == 0 & dmet >= thr)
+                 flag = ccap_label == 0 & dmet >= thr &
+                   (opt$control_by != "zone" | far_loss))
   } else {
     g %>% mutate(thr = max(opt$ctrl_min_elev, quantile(elev_m, opt$ctrl_q, na.rm = TRUE)),
                  flag = ccap_label == 0 & elev_m >= thr &
@@ -143,7 +158,7 @@ ctrl_flag <- function(px, level) {
 f1 <- ctrl_flag(raw, "basin1") %>% rename(ctrl1 = flag, thr1 = thr)
 f6 <- ctrl_flag(raw, "huc6") %>% rename(ctrl6 = flag, thr6 = thr)
 px <- raw %>% left_join(f1, by = "pid") %>% left_join(f6, by = "pid")
-lvl1 <- if (opt$control_by == "channel") "river" else "HUC8"
+lvl1 <- if (chan) "river" else "HUC8"
 
 # control unit for each basin: itself if it has enough controls, else the
 # HUC6 pool (controls may then come from neighbouring rivers / HUC8s).
@@ -160,8 +175,9 @@ px <- px %>%
   left_join(unit_of %>% select(basin1, huc6_main, ctrl_scale, ctrl_unit), by = "basin1") %>%
   mutate(thr = ifelse(ctrl_scale == "HUC6", thr6, thr1),
          is_ctrl = ifelse(ctrl_scale == "HUC6", ctrl6, ctrl1),
-         exposed = if (opt$control_by == "channel") dmet <= opt$exposed_max_km
-                   else elev_m <= opt$exposed_max_elev,
+         exposed = switch(opt$control_by, zone = near_loss,
+                          channel = dmet <= opt$exposed_max_km,
+                          elev_m <= opt$exposed_max_elev),
          group = case_when(is_ctrl ~ "control", exposed ~ "exposed", TRUE ~ "intermediate"))
 
 # control pixels of a unit (basin1 units or "H6:" pools)
@@ -181,7 +197,7 @@ ctrl_table <- px %>%
             .groups = "drop") %>%
   left_join(n1 %>% select(basin1, n1), by = "basin1") %>% left_join(n6, by = "huc6") %>%
   mutate(n_control = ifelse(ctrl_scale == "HUC6", n6, ifelse(ctrl_scale == lvl1, n1, 0L)),
-         threshold_units = ifelse(opt$control_by == "channel", "channel_km", "elev_m")) %>%
+         threshold_units = ifelse(chan, "channel_km", "elev_m")) %>%
   select(-n1, -n6)
 write.csv(ctrl_table, file.path(opt$out, "control_assignment.csv"), row.names = FALSE)
 say("controls (%s): %d basins on own %s, %d on HUC6 fallback, %d without controls",
@@ -319,7 +335,7 @@ gdat <- long %>%
 gam_out <- file.path(opt$out, "gam_summaries.txt")
 cat("Departure from basin control along the exposure gradient\n",
     sprintf("d_metric ~ s(elev_m) + s(log1p(%s)) + s(lat) + epoch + s(basin, re)\n\n",
-            ifelse(opt$control_by == "channel", "channel_km", "dist_coast_km")),
+            ifelse(chan, "channel_km", "dist_coast_km")),
     file = gam_out)
 n_bas <- nlevels(gdat$basinf)
 for (m in c("d_p50", "d_gs_ds", "d_gs", "d_ds", "d_amp")) {
@@ -337,7 +353,7 @@ for (m in c("d_p50", "d_gs_ds", "d_gs", "d_ds", "d_amp")) {
   plot(fit, select = 1, shade = TRUE, xlab = "elevation (m NAVD88)", ylab = m)
   abline(h = 0, lty = 2)
   plot(fit, select = 2, shade = TRUE, ylab = m,
-       xlab = ifelse(opt$control_by == "channel", "log(1 + channel distance to coast, km)",
+       xlab = ifelse(chan, "log(1 + channel distance to coast, km)",
                      "log(1 + distance to coast, km)"))
   abline(h = 0, lty = 2)
   if (n_bas > 1) { plot(fit, select = 3, shade = TRUE, xlab = "latitude", ylab = m); abline(h = 0, lty = 2) }
@@ -398,7 +414,7 @@ if (file.exists(wpath)) {
     say("wells file has no huc8; rerun 03_extract.py with --huc8")
   } else {
     w <- w %>% mutate(huc8 = gsub(" ", "0", sprintf("%08s", huc8)), huc6 = substr(huc8, 1, 6),
-                      basin1 = if (opt$control_by == "channel") paste0("R", river_id) else huc8) %>%
+                      basin1 = if (chan) paste0("R", river_id) else huc8) %>%
       left_join(ctrl_table %>% distinct(basin1, ctrl_unit), by = "basin1") %>%
       mutate(ctrl_unit = coalesce(ctrl_unit, paste0("H6:", huc6)))
     wl <- to_long(w %>% select(-any_of(c("ccap_label")))) %>%
