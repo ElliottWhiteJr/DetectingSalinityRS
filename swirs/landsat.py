@@ -13,12 +13,20 @@ STAC_URL = "https://planetarycomputer.microsoft.com/api/stac/v1"
 COLLECTION = "landsat-c2-l2"
 TM_ETM = ("landsat-5", "landsat-7")
 OLI = ("landsat-8", "landsat-9")
-BANDS = ["blue", "red", "nir08", "qa_pixel"]
+BANDS_EVI = ["blue", "red", "nir08", "qa_pixel"]
+BANDS_WATER = ["blue", "green", "red", "nir08", "swir16", "qa_pixel"]
+BANDS = BANDS_EVI  # default band set (water=False)
 
-# QA_PIXEL bits: 0 fill, 1 dilated cloud, 3 cloud, 4 cloud shadow, 5 snow
+# QA_PIXEL bits: 0 fill, 1 dilated cloud, 3 cloud, 4 cloud shadow, 5 snow, 7 water
 QA_BAD = 0b111011
-# Roy et al. (2016) OLI -> ETM+ (slope, intercept), surface reflectance
-ROY = {"blue": (0.8474, 0.0003), "red": (0.9047, 0.0061), "nir08": (0.8462, 0.0412)}
+QA_WATER = 1 << 7
+# Water screen: an observation is surface water if QA_PIXEL flags water or
+# MNDWI = (green - swir16) / (green + swir16) > MNDWI_THR (Xu 2006). Standing water
+# lowers EVI whatever the salinity, so flooded observations are dropped from EVI.
+MNDWI_THR = 0.0
+# Roy et al. (2016) OLI -> ETM+ (slope, intercept), surface reflectance (OLS, Table 2)
+ROY = {"blue": (0.8474, 0.0003), "green": (0.8483, 0.0088), "red": (0.9047, 0.0061),
+       "nir08": (0.8462, 0.0412), "swir16": (0.8937, 0.0254)}
 T0 = np.datetime64("2000-01-01")
 
 
@@ -58,6 +66,13 @@ def evi(blue, red, nir, qa):
         e = 2.5 * (nir - red) / (nir + 6 * red - 7.5 * blue + 1)
     e[((qa & QA_BAD) != 0) | ~(e >= -0.2) | ~(e <= 1)] = np.nan
     return e.astype("float32")
+
+
+def water_flag(green, swir, qa, thr=MNDWI_THR):
+    """Surface-water flag per observation: QA water bit or MNDWI > thr (fill/NaN -> False)."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        m = (green - swir) / (green + swir)
+    return ((qa & QA_WATER) != 0) | (m > thr)
 
 
 class _ReadFailures:
@@ -133,15 +148,15 @@ def date_chunks(items, size=CHUNK_ITEMS):
     return chunks
 
 
-def _load_chunk(items, geobox, workers, sign=True, retries=2, stats=None):
+def _load_chunk(items, geobox, workers, sign=True, retries=2, stats=None, bands=BANDS):
     import odc.stac
 
     for attempt in range(retries + 1):
         its = fresh_sign(items, MIN_TTL_S if attempt == 0 else 10 ** 9) if sign else items
         with _ReadFailures() as rf:
-            ds = odc.stac.load(its, bands=BANDS, geobox=geobox, groupby="solar_day",
+            ds = odc.stac.load(its, bands=bands, geobox=geobox, groupby="solar_day",
                                resampling="nearest", pool=workers, fail_on_error=False)
-            vals = {k: ds[k].values for k in BANDS}  # reads happen here (lazy otherwise)
+            vals = {k: ds[k].values for k in bands}  # reads happen here (lazy otherwise)
         if stats is not None:
             stats["read_failures"] = stats.get("read_failures", 0) + rf.n
             stats["read_403"] = stats.get("read_403", 0) + rf.n403
@@ -154,25 +169,32 @@ def _load_chunk(items, geobox, workers, sign=True, retries=2, stats=None):
     return pd.DatetimeIndex(ds.time.values), vals
 
 
-def _load_group(items, geobox, oli: bool, workers: int, sign=True, stats=None):
+def _load_group(items, geobox, oli: bool, workers: int, sign=True, stats=None, water=False):
     if not items:
         return None
-    times, vals = [], {k: [] for k in BANDS}
+    bands = BANDS_WATER if water else BANDS_EVI
+    times, vals = [], {k: [] for k in bands}
     for ch in date_chunks(items):
-        t, v = _load_chunk(ch, geobox, workers, sign=sign, stats=stats)
+        t, v = _load_chunk(ch, geobox, workers, sign=sign, stats=stats, bands=bands)
         times.append(t.values)
-        for k in BANDS:
+        for k in bands:
             vals[k].append(v[k])
     times = np.concatenate(times)
-    v = {k: np.concatenate(vals[k], axis=0) for k in BANDS}
-    refl = {k: reflectance(v[k]) for k in BANDS[:3]}
+    v = {k: np.concatenate(vals[k], axis=0) for k in bands}
+    refl = {k: reflectance(v[k]) for k in bands if k != "qa_pixel"}
     if oli:  # harmonise to ETM+ before computing EVI
         refl = {k: harmonise_oli(x, k) for k, x in refl.items()}
-    return pd.DatetimeIndex(times), evi(refl["blue"], refl["red"], refl["nir08"], v["qa_pixel"])
+    e = evi(refl["blue"], refl["red"], refl["nir08"], v["qa_pixel"])
+    if not water:
+        return pd.DatetimeIndex(times), e
+    w = water_flag(refl["green"], refl["swir16"], v["qa_pixel"]) & np.isfinite(e)
+    return pd.DatetimeIndex(times), e, w
 
 
-def load_evi(items, geobox, workers: int = 8, sign=True, stats=None):
-    """EVI cube for a geobox: returns (times DatetimeIndex, evi (T, ny, nx) float32).
+def load_evi(items, geobox, workers: int = 8, sign=True, stats=None, water=False):
+    """EVI cube for a geobox: returns (times DatetimeIndex, evi (T, ny, nx) float32),
+    plus, with water=True, the surface-water flag (T, ny, nx) bool of clear observations
+    (EVI itself is left unmasked; the caller drops flagged observations).
 
     TM/ETM+ and OLI are loaded separately (so same-day Landsat 7 + 8 scenes are
     not fused before harmonisation) and then interleaved by date. Items are
@@ -182,12 +204,16 @@ def load_evi(items, geobox, workers: int = 8, sign=True, stats=None):
     parts = []
     for plats, oli in ((TM_ETM, False), (OLI, True)):
         sub = [i for i in items if i.properties.get("platform") in plats]
-        r = _load_group(sub, geobox, oli, workers, sign=sign, stats=stats)
+        r = _load_group(sub, geobox, oli, workers, sign=sign, stats=stats, water=water)
         if r is not None:
             parts.append(r)
     if not parts:
-        return pd.DatetimeIndex([]), np.empty((0, *geobox.shape), "float32")
+        e = np.empty((0, *geobox.shape), "float32")
+        return (pd.DatetimeIndex([]), e, e.astype(bool)) if water else (pd.DatetimeIndex([]), e)
     times = np.concatenate([p[0].values for p in parts])
     evi = np.concatenate([p[1] for p in parts], axis=0)
     order = np.argsort(times, kind="stable")
-    return pd.DatetimeIndex(times[order]), evi[order]
+    if not water:
+        return pd.DatetimeIndex(times[order]), evi[order]
+    w = np.concatenate([p[2] for p in parts], axis=0)
+    return pd.DatetimeIndex(times[order]), evi[order], w[order]

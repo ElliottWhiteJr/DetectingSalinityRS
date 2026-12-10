@@ -239,3 +239,44 @@ def test_merge_distributaries_rules(tmp_path):
     assert rid[5.0] == 5.0                      # canal-linked creek (small DA) stays separate
     assert g.river_name[2.0] == "Main River" and g.river_name[3.0] == "Basin Bayou"
     assert g.river_local_km2[1.0] == 1029.0
+
+
+def test_water_flag():
+    g = np.array([0.05, 0.05, 0.08, np.nan], "float32")
+    sw = np.array([0.20, 0.02, 0.10, 0.1], "float32")
+    qa = np.array([0, 0, landsat.QA_WATER, 0], "uint16")
+    assert landsat.water_flag(g, sw, qa).tolist() == [False, True, True, False]
+
+
+def test_water_mask_removes_flooded_scenes(tmp_path):
+    # one swamp tile; a third of scenes are flooded (EVI 0.1, flagged), the rest EVI 0.45
+    from swirs.grid import TILE_PX
+    t0 = Tile(80, 60)
+    x0, _, _, y1 = t0.bounds
+    c = np.full((TILE_PX, TILE_PX), 13, "uint8")
+    _write_ccap(tmp_path / "c.tif", c, "EPSG:5070", x0, y1)
+    dates = pd.date_range("2016-01-01", "2025-12-31", freq="16D")
+    items = [SimpleNamespace(datetime=d.to_pydatetime(), properties={}) for d in dates]
+    flood = (np.arange(len(dates)) % 3) == 0
+
+    def load(sub, gb):
+        times = pd.DatetimeIndex([i.datetime for i in sub])
+        k = np.isin(dates, times)
+        cube = np.where(flood[k][:, None, None], 0.10, 0.45) + np.zeros((k.sum(), TILE_PX, TILE_PX))
+        w = np.broadcast_to(flood[k][:, None, None], cube.shape).copy()
+        return times, cube.astype("float32"), w
+
+    out = {}
+    for water in (False, True):
+        run = tmp_path / f"run{int(water)}"
+        with GridReader([tmp_path / "c.tif"]) as c0:
+            r = process_tile(t0, run, c0, epochs=[(2016, 2025)], search_fn=lambda *a: items,
+                             load_fn=load, water=water)
+        assert r["status"] == "ok", r
+        import rasterio
+        with rasterio.open(run / "tiles" / t0.id / f"{t0.id}_2016_2025.tif") as src:
+            out[water] = {d: src.read(i + 1)[128, 128] for i, d in enumerate(src.descriptions)}
+    assert abs(out[True]["p50"] - 0.45) < 1e-6 and abs(out[True]["p10"] - 0.45) < 1e-6
+    assert out[False]["p10"] < 0.2 and out[False]["mean"] < out[True]["mean"] - 0.05
+    assert abs(out[True]["flood_frac"] - flood.mean()) < 0.01
+    assert "flood_frac" not in out[False]

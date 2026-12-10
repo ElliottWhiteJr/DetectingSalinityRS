@@ -43,6 +43,9 @@ def main():
     ap.add_argument("--min-obs", type=int, default=20)
     ap.add_argument("--limit", type=int, help="process at most N tiles (testing)")
     ap.add_argument("--overwrite", action="store_true", help="recompute epochs that already exist")
+    ap.add_argument("--no-water-mask", action="store_true",
+                    help="keep surface-water observations (QA water bit / MNDWI) in EVI (pre-10 Dec 2026 behaviour)")
+    ap.add_argument("--mndwi-thr", type=float, default=0.0, help="MNDWI above this = surface water")
     a = ap.parse_args()
 
     tiles = pd.read_csv(a.tiles)
@@ -60,7 +63,8 @@ def main():
                 res = process_tile(Tile.from_id(r.tile_id), a.out, c0, c1 if c1 else None,
                                    all_pixels=bool(r.has_well), epochs=epochs,
                                    min_obs=a.min_obs, workers=a.workers,
-                                   overwrite=a.overwrite)
+                                   overwrite=a.overwrite, water=not a.no_water_mask,
+                                   mndwi_thr=a.mndwi_thr)
             except Exception as e:  # keep going; failed tiles are re-tried on the next run
                 res = {"tile": r.tile_id, "status": "error", "error": repr(e),
                        "trace": traceback.format_exc(limit=3)}

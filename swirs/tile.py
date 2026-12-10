@@ -34,9 +34,13 @@ def write_mask(path, tile, cfs, label):
         dst.set_band_description(2, "ccap_change_label")
 
 
+EXTRA = ["flood_frac", "nobs_clear"]  # written when the water screen is on
+
+
 def write_metrics(path, tile, m: dict, pix):
-    with rasterio.open(path, "w", **_profile(tile, len(METRICS), "float32", np.nan)) as dst:
-        for b, k in enumerate(METRICS, 1):
+    names = METRICS + [k for k in EXTRA if k in m]
+    with rasterio.open(path, "w", **_profile(tile, len(names), "float32", np.nan)) as dst:
+        for b, k in enumerate(names, 1):
             band = np.full((TILE_PX, TILE_PX), np.nan, "float32")
             band[pix] = m[k]
             dst.write(band, b)
@@ -44,19 +48,27 @@ def write_metrics(path, tile, m: dict, pix):
 
 
 def process_tile(tile: Tile, out_dir, ccap0, ccap1=None, all_pixels=False, epochs=EPOCHS,
-                 search_fn=None, load_fn=None, min_obs=20, workers=8, overwrite=False):
+                 search_fn=None, load_fn=None, min_obs=20, workers=8, overwrite=False,
+                 water=False, mndwi_thr=None):
     """Compute phenometrics for one tile.
 
     ccap0 / ccap1: swirs.ccap.GridReader for the baseline (1996) and end-point (2021) C-CAP.
     all_pixels: compute every pixel, not just CFS (used for tiles with wells).
-    search_fn(bbox_lonlat, start, end) -> items; load_fn(items, geobox) -> (times, evi).
+    search_fn(bbox_lonlat, start, end) -> items; load_fn(items, geobox) -> (times, evi),
+    or (times, evi, water_flag) when water=True.
+    water: drop surface-water observations (QA water bit or MNDWI > mndwi_thr) from EVI and
+    write flood_frac (share of clear observations flagged as water) and nobs_clear per epoch.
     Returns a dict of what was done.
     """
+    from . import landsat
     from .landsat import load_evi, search
 
+    if mndwi_thr is not None:
+        landsat.MNDWI_THR = mndwi_thr
     search_fn = search_fn or search
-    stats = {}
-    load_fn = load_fn or (lambda items, gb: load_evi(items, gb, workers=workers, stats=stats))
+    stats = {"water_screen": bool(water), "mndwi_thr": landsat.MNDWI_THR} if water else {}
+    load_fn = load_fn or (lambda items, gb: load_evi(items, gb, workers=workers, stats=stats,
+                                                     water=water))
     d, epoch_paths, mask_path = tile_paths(out_dir, tile, epochs)
     todo = [e for e in epochs if overwrite or not epoch_paths[e].exists()]
     if not todo:
@@ -78,13 +90,24 @@ def process_tile(tile: Tile, out_dir, ccap0, ccap1=None, all_pixels=False, epoch
     done = {}
     for y0, y1 in todo:
         sub = [i for i in items if y0 <= _year(i) <= y1]
-        times, cube = load_fn(sub, gb)
+        r = load_fn(sub, gb)
+        times, cube = r[0], r[1]
         if len(times) == 0:
             done[(y0, y1)] = 0
             continue
         t = decimal_years(times.values)
-        m = epoch_metrics(t, cube[:, pix].astype("float64"), t_mid=(y0 + y1 + 1) / 2 - 2000,
-                          min_obs=min_obs)
+        y = cube[:, pix].astype("float64")
+        extra = {}
+        if water:
+            w = r[2][:, pix]
+            clear = np.isfinite(y)
+            n_clear = clear.sum(0)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                extra["flood_frac"] = np.where(n_clear > 0, (w & clear).sum(0) / n_clear, np.nan)
+            extra["nobs_clear"] = n_clear.astype("float64")
+            y[w] = np.nan
+        m = epoch_metrics(t, y, t_mid=(y0 + y1 + 1) / 2 - 2000, min_obs=min_obs)
+        m.update(extra)
         write_metrics(epoch_paths[(y0, y1)], tile, m, pix)
         done[(y0, y1)] = len(times)
     return {"tile": tile.id, "status": "ok", "n_pixels": int(pix.sum()), "scenes": done, **stats}
