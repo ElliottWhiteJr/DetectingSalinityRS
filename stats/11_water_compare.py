@@ -56,15 +56,24 @@ def groups(run):
     return g
 
 
+LEVEL = ["H1A", "H1B", "H3A", "H3B", "H3C"]  # tested on the 2016-2025 epoch alone
+
+
 def main():
+    level_only = (RUNS["water screen"] / "LEVEL_ONLY").exists()
     sup = support()
+    if level_only:
+        sup = sup[sup.hypothesis.isin(LEVEL)]
     gw = groups(RUNS["water screen"])
     g0 = groups(RUNS["no screen"])
     smp = pd.read_parquet(RUNS["water screen"] / "cfs_samples.parquet",
-                          columns=["tile_id", "x", "y"] + [f"flood_frac_{e}" for e in EP])
+                          columns=["tile_id", "x", "y"] + [f"flood_frac_{e}" for e in EP
+                                                           if not level_only or e == "2016_2025"])
     fl = smp.melt(id_vars=["tile_id", "x", "y"], var_name="epoch", value_name="flood_frac")
     fl["epoch"] = fl.epoch.str.replace("flood_frac_", "").str.replace("_", "-")
     gw = gw.merge(fl, on=["tile_id", "x", "y", "epoch"], how="left")
+    if level_only:
+        gw = gw[gw.epoch == "2016-2025"]
     fg = (gw.groupby(["epoch", "group"]).flood_frac
           .agg(median="median", mean="mean", share_gt10=lambda x: (x > 0.1).mean()).round(3).reset_index())
     fg.to_csv(TAB / "water_flood_by_group.csv", index=False)
@@ -115,7 +124,10 @@ def main():
     shrink = (both["gap_gs_water screen"].abs() < both["gap_gs_no screen"].abs()).sum()
     lines = ["# Surface-water screen and the pilot results", "",
              "Water screen: observations with the Landsat QA water bit or MNDWI > 0 dropped before the "
-             "phenometrics. % of units supporting, mean (range) over 3 seeds.", "", md(sup), "",
+             "phenometrics. % of units supporting, mean (range) over 3 seeds.", "",
+             *(["**Level-only pass:** only 2016-2025 is screened; earlier epochs are the unscreened "
+                "runs/v1 files, so trend hypotheses (H2A-C, H3D) are not compared.", ""] if level_only else []),
+             md(sup), "",
              "## Share of clear observations flagged as water, by group", "", md(fg), "",
              "## Per-unit EVI gap, 2016-2025 (seed 0)", "",
              f"Units {len(both)}; the growing-season gap is smaller in magnitude with the screen in {shrink}. "
